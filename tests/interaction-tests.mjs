@@ -88,8 +88,8 @@ let s = await evaluate(`({
 })`);
 ok(s.articles === 5, `5 張蝴蝶卡片 (got ${s.articles})`);
 ok(s.tabs === 6, `6 個分頁 (got ${s.tabs})`);
-ok(s.matchCards === 6, `6 張詞語卡 (got ${s.matchCards})`);
-ok(s.dropzones === 6, `6 個圖畫區 (got ${s.dropzones})`);
+ok(s.matchCards === 5, `5 張詞語卡 (got ${s.matchCards})`);
+ok(s.dropzones === 5, `5 個圖畫區 (got ${s.dropzones})`);
 ok(s.quizOpts === 40, `40 個測驗選項 (got ${s.quizOpts})`);
 ok(s.chatMsgs >= 1, `AI 導師歡迎訊息 (got ${s.chatMsgs})`);
 ok(s.heroImgLoaded, '主視覺圖片載入成功');
@@ -164,8 +164,8 @@ ok(!m.zonesLeakAnswer, '圖畫區不顯示答案名稱（配對題目有效）')
 ok(m.afterWrong.matched === 0, '配錯時不會被標記為已配對');
 ok(parseInt(m.afterWrong.attempts, 10) >= 1, '錯誤配對會增加嘗試次數');
 ok(m.afterWrong.selected === 0, '配錯後取消詞語卡選取狀態');
-ok(m.finalMatched === 6, `全部 6 張卡成功配對 (got ${m.finalMatched})`);
-ok(m.filledZones === 6, `6 個圖畫區都顯示了詞語 (got ${m.filledZones})`);
+ok(m.finalMatched === 5, `全部 5 張卡成功配對 (got ${m.finalMatched})`);
+ok(m.filledZones === 5, `5 個圖畫區都顯示了詞語 (got ${m.filledZones})`);
 ok(m.resultVisible, '完成後顯示結果訊息');
 ok(m.stageInfoVisible, '配對後顯示生態小知識');
 
@@ -184,19 +184,6 @@ ok(r.matched === 0, '重新開始後已配對卡清空');
 ok(r.score.startsWith('0'), `重新開始後分數歸零 (${r.score})`);
 ok(r.attempts === '0', `重新開始後嘗試次數歸零 (${r.attempts})`);
 ok(r.resultHidden, '重新開始後隱藏結果訊息');
-
-// ---------- 5. 難度切換 ----------
-section('5. 難度切換 (Difficulty)');
-for (const size of [4, 8, 6]) {
-  const d = await evaluate(`(() => {
-    document.querySelector('[data-size="${size}"]').click();
-    return {
-      cards: document.querySelectorAll('#matchTerms .match-card').length,
-      zones: document.querySelectorAll('#matchBoard .match-dropzone').length,
-    };
-  })()`);
-  ok(d.cards === size && d.zones === size, `難度 ${size} 產生 ${d.cards} 張卡 / ${d.zones} 個圖畫區`);
-}
 
 // ---------- 6. 測驗功能 ----------
 section('6. 小測驗 (Quiz)');

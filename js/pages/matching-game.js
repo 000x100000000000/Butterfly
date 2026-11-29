@@ -1,6 +1,6 @@
 /**
- * 蝶舞香港 — 配對遊戲邏輯
- * ButterflyHK — Matching game logic
+ * 蝶舞香港 — 配對遊戲邏輯（小三程度：5 張圖畫 + 5 組詞語）
+ * ButterflyHK — Matching game logic (Primary 3: 5 pictures + 5 simple terms)
  *
  * 互動方式：滑鼠拖曳 + 點擊配對（支援觸控裝置）。
  * Interaction: mouse drag-and-drop plus tap-to-match (touch friendly).
@@ -29,28 +29,19 @@ export function initMatchingGame() {
     timer: document.getElementById('matchTimer'),
     attempts: document.getElementById('matchAttempts'),
     restart: document.getElementById('matchRestartBtn'),
-    difficulty: document.getElementById('matchDifficulty'),
     result: document.getElementById('matchResultCard'),
     resultBody: document.getElementById('matchResultBody'),
   };
   if (!els.board) return;
 
   els.restart?.addEventListener('click', startNewGame);
-  els.difficulty?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-size]');
-    if (!btn) return;
-    els.difficulty.querySelectorAll('[data-size]').forEach(b => {
-      b.classList.toggle('active', b === btn);
-    });
-    startNewGame(parseInt(btn.dataset.size, 10));
-  });
 
-  startNewGame(6);
+  startNewGame();
 }
 
 /** 開始新一局 / Start a new round */
-export function startNewGame(size = 6) {
-  state.cards = buildMatchSet(size);
+export function startNewGame() {
+  state.cards = buildMatchSet();
   state.matchedKeys = new Set();
   state.wrongGuess = null;
   state.startTime = Date.now();
@@ -58,60 +49,45 @@ export function startNewGame(size = 6) {
   state.completed = false;
 
   els.result?.classList.add('hidden');
+  document.getElementById('matchStageInfo')?.classList.add('hidden');
   renderBoard();
   renderTerms();
   updateHud();
 }
 
-/** 繪製圖畫區 / Render the picture drop zones */
+/** 繪製 5 張圖畫區 / Render the 5 picture drop zones */
 function renderBoard() {
   const pictures = shuffle(state.cards);
   els.board.innerHTML = pictures
-    .map(card => {
-      // 圖畫區只顯示插圖，不顯示名稱，否則學生可以直接抄答案，
-      // 遊戲便失去配對的學習意義。
-      // The picture side shows only the illustration (no label) so students
-      // must genuinely match the term to the image.
-      const caption =
-        card.kind === 'stage'
-          ? `<span class="lang-zh block text-[10px] font-semibold text-slate-500">生命階段</span>
-             <span class="lang-en block text-[10px] text-slate-400">Life stage</span>`
-          : `<span class="lang-zh block text-[10px] font-semibold text-slate-500">生態特徵</span>
-             <span class="lang-en block text-[10px] text-slate-400">Ecological feature</span>`;
-      return `
-        <div class="match-dropzone flex flex-col items-center justify-center gap-2 p-3 text-center"
-             data-picture-id="${card.pictureId}">
-          <img src="${card.icon}" alt="" class="match-icon" />
-          ${caption}
-          <div class="drop-target min-h-[2.25rem] w-full rounded-lg border border-dashed border-slate-300 flex items-center justify-center px-2"
-               data-drop-for="${card.pictureId}">
-            <span class="text-[10px] text-slate-400" data-placeholder>
-              <span class="lang-zh">拖放詞語到這裡</span>
-              <span class="lang-en">Drop a term here</span>
-            </span>
-          </div>
-        </div>`;
-    })
+    .map(card => `
+      <div class="match-dropzone flex flex-col items-center justify-center gap-2.5 p-4 text-center"
+           data-picture-id="${card.pictureId}">
+        <img src="${card.icon}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 object-contain" />
+        <div class="drop-target min-h-[2.75rem] w-full rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center px-2 py-1"
+             data-drop-for="${card.pictureId}">
+          <span class="text-xs text-slate-400 font-medium" data-placeholder>
+            <span class="lang-zh">把詞語放在這裡</span>
+            <span class="lang-en">Drop term here</span>
+          </span>
+        </div>
+      </div>`)
     .join('');
 
   attachDropzoneListeners();
 }
 
-/** 繪製詞語卡 / Render the draggable term cards */
+/** 繪製 5 張簡單詞語卡 / Render the 5 simple draggable term cards */
 function renderTerms() {
   const terms = shuffle(state.cards);
   els.terms.innerHTML = terms
     .map(card => `
-      <div class="match-card rounded-xl border-2 border-emerald-200 bg-white px-3 py-2.5 shadow-sm"
+      <div class="match-card rounded-2xl border-2 border-emerald-200 bg-white px-4 py-3.5 shadow-sm flex items-center justify-between gap-2"
            draggable="true" data-term-id="${card.termId}" data-match-key="${card.matchKey}">
-        <div class="flex items-center gap-2">
-          <div class="min-w-0">
-            <p class="lang-zh text-sm font-bold text-emerald-900 leading-tight">${card.zh}</p>
-            <p class="lang-en text-[11px] font-semibold text-slate-600 leading-tight mt-0.5">${card.en}</p>
-          </div>
+        <div class="min-w-0">
+          <p class="lang-zh text-base sm:text-lg font-bold text-emerald-900 leading-snug">${card.zh}</p>
+          <p class="lang-en text-xs sm:text-sm font-semibold text-slate-600 leading-snug mt-0.5">${card.en}</p>
         </div>
-        <p class="lang-zh text-[10px] text-slate-500 mt-1 leading-tight">${card.zhDesc}</p>
-        <p class="lang-en text-[10px] text-slate-500 mt-1 leading-tight">${card.enDesc}</p>
+        <span class="text-emerald-400 text-lg shrink-0" aria-hidden="true">⠿</span>
       </div>`)
     .join('');
 
@@ -136,7 +112,6 @@ function attachTermListeners() {
     card.addEventListener('click', () => {
       if (state.matchedKeys.has(card.dataset.matchKey)) return;
 
-      // 若這張卡已被選取，則取消選取
       if (card.dataset.selected === '1') {
         selectTermCard(null);
         return;
@@ -153,6 +128,7 @@ function selectTermCard(card) {
     c.dataset.selected = isSelected ? '1' : '0';
     c.classList.toggle('ring-2', isSelected);
     c.classList.toggle('ring-emerald-500', isSelected);
+    c.classList.toggle('bg-emerald-50', isSelected);
   });
 }
 
@@ -198,8 +174,6 @@ function attemptMatch(termEl, zone, target) {
 
   if (isCorrect) {
     state.matchedKeys.add(matchKey);
-    // 更新 HUD：分數是根據 matchedKeys 計算的，
-    // 必須在加入 matchKey 之後更新，否則最後一格的配對不會即時反映在分數上。
     updateHud();
     termEl.classList.add('matched');
     termEl.draggable = false;
@@ -208,15 +182,14 @@ function attemptMatch(termEl, zone, target) {
     zone.classList.add('filled');
     zone.classList.remove('over');
     target.innerHTML = `
-      <div class="flex flex-col items-center gap-0.5">
-        <span class="text-xs font-bold text-emerald-700">
+      <div class="flex flex-col items-center gap-0.5 py-0.5">
+        <span class="text-sm font-bold text-emerald-800">
           <span class="lang-zh">${card.zh}</span>
-          <span class="lang-en">${card.en}</span>
+          <span class="lang-en block text-xs">${card.en}</span>
         </span>
-        <span class="text-[10px] text-emerald-600">✓ <span class="lang-zh">配對成功</span> <span class="lang-en">Matched</span></span>
+        <span class="text-[11px] font-semibold text-emerald-600">✓ <span class="lang-zh">配對成功！</span> <span class="lang-en">Matched!</span></span>
       </div>`;
 
-    // 顯示該階段的生態說明
     showStageInfo(card);
 
     if (state.matchedKeys.size === state.cards.length) finishGame();
@@ -224,7 +197,6 @@ function attemptMatch(termEl, zone, target) {
     zone.classList.add('error');
     setTimeout(() => zone.classList.remove('error'), 450);
     flashWrong(termEl);
-    // 配錯時取消選取，避免玩家重複點擊同一張卡
     selectTermCard(null);
   }
 }
@@ -235,40 +207,29 @@ function flashWrong(termEl) {
   setTimeout(() => termEl.classList.remove('border-rose-400', 'bg-rose-50'), 500);
 }
 
-/** 顯示階段生態說明 / Show ecological info for the matched card */
+/** 顯示小知識 / Show kid-friendly fact for the matched card */
 function showStageInfo(card) {
   const infoBox = document.getElementById('matchStageInfo');
   if (!infoBox) return;
-  if (card.kind === 'stage') {
-    infoBox.innerHTML = `
-      <div class="flex items-start gap-3">
-        <img src="${card.icon}" alt="" class="w-12 h-12 shrink-0" />
-        <div class="min-w-0">
-          <p class="font-bold text-emerald-900 text-sm">
-            <span class="lang-zh">${card.zh}</span>
-            <span class="lang-en">${card.en}</span>
-          </p>
-          <p class="lang-zh text-xs text-slate-700 mt-1 leading-relaxed">${card.zhDesc}</p>
-          <p class="lang-en text-[11px] text-slate-600 mt-1 leading-relaxed">${card.enDesc}</p>
-          <p class="text-[10px] font-bold text-amber-700 mt-1">
-            <span class="lang-zh">⏱ 典型時長：</span><span class="lang-en">Duration: </span>${card.durationZh}
-          </p>
-        </div>
-      </div>`;
-  } else {
-    infoBox.innerHTML = `
-      <div class="flex items-start gap-3">
-        <img src="${card.icon}" alt="" class="w-12 h-12 shrink-0" />
-        <div class="min-w-0">
-          <p class="font-bold text-emerald-900 text-sm">
-            <span class="lang-zh">${card.zh}</span>
-            <span class="lang-en">${card.en}</span>
-          </p>
-          <p class="lang-zh text-xs text-slate-700 mt-1 leading-relaxed">${card.zhDesc}</p>
-          <p class="lang-en text-[11px] text-slate-600 mt-1 leading-relaxed">${card.enDesc}</p>
-        </div>
-      </div>`;
-  }
+  const durationLine = card.durationZh
+    ? `<p class="text-xs font-bold text-amber-700 mt-1.5">
+         ⏱ <span class="lang-zh">大約時間：${card.durationZh}</span>
+         <span class="lang-en"> · Duration: ${card.durationEn}</span>
+       </p>`
+    : '';
+  infoBox.innerHTML = `
+    <div class="flex items-start gap-3">
+      <img src="${card.icon}" alt="" class="w-12 h-12 shrink-0" />
+      <div class="min-w-0">
+        <p class="font-bold text-emerald-900 text-base">
+          <span class="lang-zh">${card.zh}</span>
+          <span class="lang-en text-sm ml-1">${card.en}</span>
+        </p>
+        <p class="lang-zh text-sm text-slate-700 mt-1 leading-relaxed">${card.zhDesc}</p>
+        <p class="lang-en text-xs text-slate-600 mt-1 leading-relaxed">${card.enDesc}</p>
+        ${durationLine}
+      </div>
+    </div>`;
   infoBox.classList.remove('hidden');
 }
 
@@ -299,31 +260,36 @@ async function finishGame() {
   const total = state.cards.length;
 
   const stars = state.attempts <= total ? '⭐⭐⭐' : state.attempts <= total + 2 ? '⭐⭐' : '⭐';
-  const message =
+  const msgZh =
     state.attempts <= total
-      ? '完美配對！你對蝴蝶的生命過程瞭如指掌，太厲害了！'
+      ? '太厲害了！全部一次就配對成功，你是小小蝴蝶專家！'
       : state.attempts <= total + 2
-        ? '很棒！只錯了幾次，再試一次可以達到滿分！'
-        : '完成了！看看上面每張卡片的花絮，學習更多蝴蝶生態知識吧！';
+        ? '做得很好！只錯了一兩次，再玩一次挑戰三顆星吧！'
+        : '恭喜完成！你已經認識蝴蝶的生長過程了！';
+  const msgEn =
+    state.attempts <= total
+      ? 'Amazing! You matched all 5 on your first try — Little Butterfly Expert!'
+      : state.attempts <= total + 2
+        ? 'Great job! Only a couple of misses — play again for 3 stars!'
+        : 'Well done! You finished all 5 butterfly matches!';
 
   if (els.result) {
     els.result.classList.remove('hidden');
     els.resultBody.innerHTML = `
       <div class="text-center space-y-2">
         <p class="text-4xl">${stars}</p>
-        <p class="text-lg font-bold text-emerald-900">
-          <span class="lang-zh">配對完成！</span><span class="lang-en">Matching Complete!</span>
+        <p class="text-lg font-bold text-white">
+          <span class="lang-zh">配對完成！</span> <span class="lang-en">Matching Complete!</span>
         </p>
-        <p class="text-sm text-slate-700">
+        <p class="text-sm text-violet-100">
           <span class="lang-zh">配對 ${score} / ${total} 項，用時 ${seconds} 秒，共嘗試 ${state.attempts} 次</span>
           <span class="lang-en">Matched ${score} / ${total} in ${seconds}s with ${state.attempts} attempts</span>
         </p>
-        <p class="text-sm text-slate-600 lang-zh">${message}</p>
-        <p class="text-sm text-slate-600 lang-en">${message === '完美配對！你對蝴蝶的生命過程瞭如指掌，太厲害了！' ? 'Perfect matching! You know the butterfly life cycle inside out!' : 'Well done! Read the facts above to learn more about butterfly ecology!'}</p>
+        <p class="text-sm text-white font-medium lang-zh">${msgZh}</p>
+        <p class="text-xs text-violet-100 lang-en">${msgEn}</p>
       </div>`;
   }
 
-  // 儲存成績（只有登入學生會儲存）
   try {
     const user = await getCurrentUser();
     const sb = await getSupabase();

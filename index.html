@@ -1013,18 +1013,14 @@
             <span class="lang-en block text-lg sm:text-xl text-violet-800 font-semibold">Butterfly Life Cycle Matching: Drag Each Term onto the Right Picture!</span>
           </h2>
           <p class="text-sm text-slate-600 lang-zh">
-            拖曳（或點擊）左邊的詞語卡到右邊對應的圖畫上。配對成功會顯示該階段的生態小知識，完成全部配對即可得分！
+            把左邊 5 個簡單詞語拖到（或點選放到）右邊正確的 5 張圖畫上。配對成功會顯示小知識，全部完成即可拿星星！
           </p>
           <p class="text-xs sm:text-sm text-slate-500 lang-en">
-            Drag (or tap) each term card on the left onto the matching picture on the right. Correct matches reveal ecological facts about that stage — finish all pairs to score!
+            Drag (or tap) the 5 simple term cards on the left onto the 5 matching pictures on the right. Match all 5 pairs to earn stars!
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <div id="matchDifficulty" class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <button type="button" data-size="4" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 transition">4</button>
-            <button type="button" data-size="6" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600 text-white rounded-lg transition">6</button>
-            <button type="button" data-size="8" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 transition">8</button>
-          </div>
+
           <button type="button" id="matchRestartBtn" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs sm:text-sm font-semibold transition">
             🔄 <span class="lang-zh">重新開始</span> <span class="lang-en">Restart</span>
           </button>
@@ -1035,7 +1031,7 @@
       <div class="grid grid-cols-3 gap-3">
         <div class="stat-card text-center py-3">
           <p class="text-[11px] text-slate-500"><span class="lang-zh">已配對</span><span class="lang-en">Matched</span></p>
-          <p id="matchScore" class="text-xl font-extrabold text-violet-700">0 / 6</p>
+          <p id="matchScore" class="text-xl font-extrabold text-violet-700">0 / 5</p>
         </div>
         <div class="stat-card text-center py-3">
           <p class="text-[11px] text-slate-500"><span class="lang-zh">用時</span><span class="lang-en">Time</span></p>
