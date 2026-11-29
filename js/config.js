@@ -8,10 +8,10 @@
  */
 
 /** Supabase 專案網址 / Supabase project URL */
-export const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+export const SUPABASE_URL = 'https://bcjogntscxdipdvqdmde.supabase.co';
 
 /** Supabase 匿名金鑰 / Supabase anon key（公開安全，受 RLS 保護） */
-export const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+export const SUPABASE_ANON_KEY = 'sb_publishable_PxAJs9NibqvnmUNFsi4GYQ_QAJS4OHn';
 
 /** 網站設定 / Site settings */
 export const SITE_CONFIG = {
