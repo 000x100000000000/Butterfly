@@ -12,6 +12,21 @@ import { SUPABASE_URL, SITE_CONFIG, isSupabaseConfigured } from '../config.js';
 
 let els = {};
 
+export function openChatbotWidget() {
+  const panel = document.getElementById('chatWidgetPanel');
+  if (!panel) return;
+  panel.classList.remove('hidden');
+  els.input?.focus();
+}
+
+export function toggleChatbotWidget() {
+  const panel = document.getElementById('chatWidgetPanel');
+  if (!panel) return;
+  const isHidden = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !isHidden);
+  if (isHidden) els.input?.focus();
+}
+
 /** 初始化 AI 導師 / Initialise the AI tutor */
 export function initChatbot() {
   els = {
@@ -42,6 +57,11 @@ export function initChatbot() {
     if (!btn) return;
     els.input.value = btn.dataset.q;
     sendMessage();
+  });
+
+  document.getElementById('chatFabBtn')?.addEventListener('click', toggleChatbotWidget);
+  document.getElementById('chatCloseBtn')?.addEventListener('click', () => {
+    document.getElementById('chatWidgetPanel')?.classList.add('hidden');
   });
 
   addWelcomeMessage();

@@ -19,7 +19,7 @@ import {
 } from './auth.js';
 import { isSupabaseConfigured } from './config.js';
 import { initMatchingGame } from './pages/matching-game.js';
-import { initChatbot } from './pages/chatbot.js';
+import { initChatbot, openChatbotWidget } from './pages/chatbot.js';
 
 // ==================== 應用程式狀態 / Application state ====================
 let activeTab = 'species';
@@ -45,7 +45,7 @@ function setLanguageMode(mode) {
 // ==================== 頁面切換 / Tab switching ====================
 function switchTab(tabId) {
   activeTab = tabId;
-  const pages = ['species', 'resources', 'conservation', 'quiz', 'matching', 'chatbot'];
+  const pages = ['species', 'resources', 'conservation', 'quiz', 'matching'];
   pages.forEach(p => {
     const el = document.getElementById('page-' + p);
     if (el) el.classList.toggle('hidden', p !== tabId);
@@ -599,7 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
   );
   document.getElementById('tableGoQuizBtn')?.addEventListener('click', () => switchTab('quiz'));
   document.getElementById('heroGoMatchingBtn')?.addEventListener('click', () => switchTab('matching'));
-  document.getElementById('heroGoChatbotBtn')?.addEventListener('click', () => switchTab('chatbot'));
+  document.getElementById('heroGoChatbotBtn')?.addEventListener('click', () => openChatbotWidget());
 
   // 篩選
   document.querySelectorAll('.filter-pill').forEach(pill => {

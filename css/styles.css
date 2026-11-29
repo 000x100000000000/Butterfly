@@ -163,6 +163,8 @@ body.mode-en .lang-zh {
 .match-card {
   cursor: grab;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   touch-action: none;
 }

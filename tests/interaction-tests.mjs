@@ -87,7 +87,7 @@ let s = await evaluate(`({
   svgIconsLoaded: [...document.querySelectorAll('#matchBoard img, #matchTerms img')].every(i => i.complete && i.naturalWidth > 0),
 })`);
 ok(s.articles === 5, `5 張蝴蝶卡片 (got ${s.articles})`);
-ok(s.tabs === 6, `6 個分頁 (got ${s.tabs})`);
+ok(s.tabs === 5, `5 個分頁 (got ${s.tabs})`);
 ok(s.matchCards === 5, `5 張詞語卡 (got ${s.matchCards})`);
 ok(s.dropzones === 5, `5 個圖畫區 (got ${s.dropzones})`);
 ok(s.quizOpts === 40, `40 個測驗選項 (got ${s.quizOpts})`);
@@ -105,7 +105,7 @@ await sleep(400);
 
 // ---------- 2. 頁籤切換 ----------
 section('2. 頁籤切換 (Tab switching)');
-for (const tab of ['matching', 'chatbot', 'quiz', 'conservation', 'resources', 'species']) {
+for (const tab of ['matching', 'quiz', 'conservation', 'resources', 'species']) {
   const vis = await evaluate(`(() => {
     document.querySelector('[data-tab="${tab}"]').click();
     const el = document.getElementById('page-${tab}');

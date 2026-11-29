@@ -2,8 +2,8 @@
  * 蝶舞香港 — 配對遊戲邏輯（小三程度：5 張圖畫 + 5 組詞語）
  * ButterflyHK — Matching game logic (Primary 3: 5 pictures + 5 simple terms)
  *
- * 互動方式：滑鼠拖曳 + 點擊配對（支援觸控裝置）。
- * Interaction: mouse drag-and-drop plus tap-to-match (touch friendly).
+ * 互動方式：跨裝置 Pointer Events 拖曳（支援 iPad/手機觸控 + 電腦滑鼠）+ 點擊配對。
+ * Interaction: Cross-device Pointer Events drag-and-drop (iPad/mobile touch + desktop mouse) plus tap-to-match.
  */
 
 import { buildMatchSet, shuffle } from '../data/matching.js';
@@ -19,6 +19,7 @@ const state = {
 };
 
 let els = {};
+let timerId = null;
 
 /** 初始化配對遊戲 / Initialise the matching game */
 export function initMatchingGame() {
@@ -41,6 +42,10 @@ export function initMatchingGame() {
 
 /** 開始新一局 / Start a new round */
 export function startNewGame() {
+  if (timerId) {
+    clearTimeout(timerId);
+    timerId = null;
+  }
   state.cards = buildMatchSet();
   state.matchedKeys = new Set();
   state.wrongGuess = null;
@@ -62,7 +67,7 @@ function renderBoard() {
     .map(card => `
       <div class="match-dropzone flex flex-col items-center justify-center gap-2.5 p-4 text-center"
            data-picture-id="${card.pictureId}">
-        <img src="${card.icon}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 object-contain" />
+        <img src="${card.icon}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 object-contain pointer-events-none" />
         <div class="drop-target min-h-[2.75rem] w-full rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center px-2 py-1"
              data-drop-for="${card.pictureId}">
           <span class="text-xs text-slate-400 font-medium" data-placeholder>
@@ -82,41 +87,128 @@ function renderTerms() {
   els.terms.innerHTML = terms
     .map(card => `
       <div class="match-card rounded-2xl border-2 border-emerald-200 bg-white px-4 py-3.5 shadow-sm flex items-center justify-between gap-2"
-           draggable="true" data-term-id="${card.termId}" data-match-key="${card.matchKey}">
-        <div class="min-w-0">
+           data-term-id="${card.termId}" data-match-key="${card.matchKey}">
+        <div class="min-w-0 pointer-events-none">
           <p class="lang-zh text-base sm:text-lg font-bold text-emerald-900 leading-snug">${card.zh}</p>
           <p class="lang-en text-xs sm:text-sm font-semibold text-slate-600 leading-snug mt-0.5">${card.en}</p>
         </div>
-        <span class="text-emerald-400 text-lg shrink-0" aria-hidden="true">⠿</span>
+        <span class="text-emerald-400 text-lg shrink-0 pointer-events-none" aria-hidden="true">⠿</span>
       </div>`)
     .join('');
 
   attachTermListeners();
 }
 
-/** 綁定詞語卡拖曳事件 / Bind term card drag events */
+/** 綁定詞語卡 Pointer Events 拖曳 + 點擊事件 / Bind pointer drag & tap events */
 function attachTermListeners() {
   els.terms.querySelectorAll('.match-card').forEach(card => {
-    card.addEventListener('dragstart', e => {
-      if (state.matchedKeys.has(card.dataset.matchKey)) {
-        e.preventDefault();
-        return;
-      }
-      card.classList.add('dragging');
-      e.dataTransfer.setData('text/plain', card.dataset.termId);
-      e.dataTransfer.effectAllowed = 'move';
-    });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    // 防止瀏覽器預設長按或文字選取干擾觸控拖曳
+    card.addEventListener('dragstart', e => e.preventDefault());
 
-    // 觸控 / 點擊配對：先點詞語卡選取，再點圖畫
-    card.addEventListener('click', () => {
+    card.addEventListener('pointerdown', e => {
+      if (e.button !== undefined && e.button !== 0) return;
       if (state.matchedKeys.has(card.dataset.matchKey)) return;
 
-      if (card.dataset.selected === '1') {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = card.getBoundingClientRect();
+      const offsetX = startX - rect.left;
+      const offsetY = startY - rect.top;
+
+      let isDragging = false;
+      let ghost = null;
+      let hoveredZone = null;
+
+      function startDrag(cx, cy) {
+        isDragging = true;
         selectTermCard(null);
-        return;
+        card.classList.add('dragging');
+
+        ghost = card.cloneNode(true);
+        ghost.style.position = 'fixed';
+        ghost.style.left = `${cx - offsetX}px`;
+        ghost.style.top = `${cy - offsetY}px`;
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.zIndex = '9999';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.margin = '0';
+        ghost.style.opacity = '0.95';
+        ghost.style.transform = 'scale(1.04)';
+        ghost.style.boxShadow = '0 18px 30px -8px rgba(5, 150, 105, 0.35)';
+        ghost.classList.remove('dragging');
+        document.body.appendChild(ghost);
       }
-      selectTermCard(card);
+
+      function updateHover(cx, cy) {
+        const el = document.elementFromPoint(cx, cy);
+        const zone = el ? el.closest('.match-dropzone') : null;
+        if (hoveredZone && hoveredZone !== zone) {
+          hoveredZone.classList.remove('over');
+        }
+        if (zone && !zone.classList.contains('filled')) {
+          zone.classList.add('over');
+          hoveredZone = zone;
+        } else {
+          hoveredZone = null;
+        }
+      }
+
+      function onMove(ev) {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!isDragging && Math.hypot(dx, dy) > 6) {
+          startDrag(ev.clientX, ev.clientY);
+        }
+        if (isDragging && ghost) {
+          ghost.style.left = `${ev.clientX - offsetX}px`;
+          ghost.style.top = `${ev.clientY - offsetY}px`;
+          updateHover(ev.clientX, ev.clientY);
+        }
+      }
+
+      function cleanup() {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        card.classList.remove('dragging');
+        if (hoveredZone) {
+          hoveredZone.classList.remove('over');
+          hoveredZone = null;
+        }
+        if (ghost && ghost.parentNode) {
+          ghost.parentNode.removeChild(ghost);
+          ghost = null;
+        }
+      }
+
+      function onUp(ev) {
+        const wasDragging = isDragging;
+        cleanup();
+        if (wasDragging) {
+          const el = document.elementFromPoint(ev.clientX, ev.clientY);
+          const zone = el ? el.closest('.match-dropzone') : null;
+          if (zone && !zone.classList.contains('filled')) {
+            const target = zone.querySelector('[data-drop-for]');
+            attemptMatch(card, zone, target);
+          }
+        } else {
+          // 短按 / 點擊：切換選取狀態（方便只用點擊的學生）
+          if (card.dataset.selected === '1') {
+            selectTermCard(null);
+          } else {
+            selectTermCard(card);
+          }
+        }
+      }
+
+      function onCancel() {
+        cleanup();
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
     });
   });
 }
@@ -132,27 +224,12 @@ function selectTermCard(card) {
   });
 }
 
-/** 綁定圖畫區拖放事件 / Bind drop zone events */
+/** 綁定圖畫區點擊配對事件 / Bind drop zone tap-to-match events */
 function attachDropzoneListeners() {
   els.board.querySelectorAll('.match-dropzone').forEach(zone => {
     const target = zone.querySelector('[data-drop-for]');
-
-    zone.addEventListener('dragover', e => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      zone.classList.add('over');
-    });
-    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
-    zone.addEventListener('drop', e => {
-      e.preventDefault();
-      zone.classList.remove('over');
-      const termId = e.dataTransfer.getData('text/plain');
-      const termEl = els.terms.querySelector(`[data-term-id="${termId}"]`);
-      if (termEl) attemptMatch(termEl, zone, target);
-    });
-
-    // 觸控 / 點擊配對
     zone.addEventListener('click', () => {
+      if (zone.classList.contains('filled')) return;
       const selected = els.terms.querySelector('.match-card[data-selected="1"]');
       if (!selected) return;
       attemptMatch(selected, zone, target);
@@ -176,7 +253,6 @@ function attemptMatch(termEl, zone, target) {
     state.matchedKeys.add(matchKey);
     updateHud();
     termEl.classList.add('matched');
-    termEl.draggable = false;
     selectTermCard(null);
 
     zone.classList.add('filled');
@@ -246,7 +322,8 @@ function updateHud() {
     const mm = String(Math.floor(secs / 60)).padStart(2, '0');
     const ss = String(secs % 60).padStart(2, '0');
     els.timer.textContent = `${mm}:${ss}`;
-    setTimeout(() => {
+    if (timerId) clearTimeout(timerId);
+    timerId = setTimeout(() => {
       if (!state.completed && els.timer) updateHud();
     }, 1000);
   }
@@ -255,6 +332,10 @@ function updateHud() {
 /** 完成遊戲 / Finish the round */
 async function finishGame() {
   state.completed = true;
+  if (timerId) {
+    clearTimeout(timerId);
+    timerId = null;
+  }
   const seconds = Math.floor((Date.now() - state.startTime) / 1000);
   const score = state.matchedKeys.size;
   const total = state.cards.length;
