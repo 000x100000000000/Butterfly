@@ -12,7 +12,7 @@ import { QUIZ_QUESTIONS } from './data/quiz.js';
 import {
   getSupabase,
   getCurrentUser,
-  signUpStudent,
+  signInStudentByName,
   signIn as teacherSignIn,
   signOut,
   bindAuthStateChange,
@@ -27,6 +27,7 @@ let selectedFamily = 'all';
 let langMode = 'bi'; // 'bi' (Bilingual), 'zh' (Chinese), 'en' (English)
 let userAnswers = {}; // { questionIndex: selectedOptionIndex }
 let currentUser = null;
+let quizSaved = false; // 本輪作答是否已經寫入資料庫（避免重複儲存）
 
 // ==================== 語言模式切換 / Language mode switcher ====================
 function setLanguageMode(mode) {
@@ -44,8 +45,9 @@ function setLanguageMode(mode) {
 
 // ==================== 頁面切換 / Tab switching ====================
 function switchTab(tabId) {
-  activeTab = tabId;
   const pages = ['species', 'resources', 'conservation', 'quiz', 'matching'];
+  if (!pages.includes(tabId)) return; // 防止無效分頁令整頁變空白
+  activeTab = tabId;
   pages.forEach(p => {
     const el = document.getElementById('page-' + p);
     if (el) el.classList.toggle('hidden', p !== tabId);
@@ -278,12 +280,28 @@ function updateQuizStats() {
   if (countEl) countEl.textContent = answeredCount;
 
   if (answeredCount === QUIZ_QUESTIONS.length) {
-    showQuizSummary();
+    showQuizSummary(!quizSaved);
   }
 }
 
-/** 顯示總成績單 / Show the final score summary */
-function showQuizSummary() {
+/** 顯示總成績單 / Show the final score summary
+ *  @param {boolean} persist 是否把這次成績寫入資料庫（避免重複儲存）
+ */
+function showQuizSummary(persist = true) {
+  const answeredCount = Object.keys(userAnswers).length;
+
+  // 尚未作答全部題目 → 不計分、不儲存，改為提示學生
+  if (answeredCount < QUIZ_QUESTIONS.length) {
+    const remaining = QUIZ_QUESTIONS.length - answeredCount;
+    showToast(
+      `<span class="lang-zh">還有 ${remaining} 題未作答，請完成後再計算總分。</span>` +
+        `<span class="lang-en">${remaining} question(s) left. Please finish the quiz before scoring.</span>`
+    );
+    document.getElementById('quizSummaryCard')?.classList.add('hidden');
+    document.getElementById('quizWrongSection')?.classList.add('hidden');
+    return;
+  }
+
   let score = 0;
   const wrongQuestions = [];
   QUIZ_QUESTIONS.forEach((q, idx) => {
@@ -304,7 +322,6 @@ function showQuizSummary() {
     }
   });
 
-  const answeredCount = Object.keys(userAnswers).length;
   const summaryCard = document.getElementById('quizSummaryCard');
   const scoreTitle = document.getElementById('quizScoreTitle');
   const feedbackText = document.getElementById('quizFeedbackText');
@@ -362,15 +379,23 @@ function showQuizSummary() {
 
   summaryCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-  // 儲存記錄
-  saveQuizAttempt(score, wrongQuestions);
+  // 儲存記錄（同一份作答只儲存一次，避免重複寫入資料庫）
+  if (persist) {
+    saveQuizAttempt(score, wrongQuestions);
+    quizSaved = true;
+  }
 }
 
 /** 儲存測驗記錄到資料庫 / Save the quiz attempt to the database */
 async function saveQuizAttempt(score, wrongQuestions) {
   if (!isSupabaseConfigured()) return;
   if (!currentUser) {
-    console.info('未登入，測驗成績不會被記錄。（請登入以讓老師看到你的成績）');
+    // 學生只需輸入英文姓名即可記錄成績；未輸入就提示一下，避免成績白白流失。
+    console.info('未輸入姓名，測驗成績不會被記錄。（請輸入英文姓名讓老師看到你的成績）');
+    showToast(
+      '🎒 <span class="lang-zh">輸入你的英文姓名，這次成績就會記錄給老師！</span><span class="lang-en">Enter your English name to save this score for your teacher!</span>'
+    );
+    showAuthOverlay();
     return;
   }
 
@@ -411,6 +436,7 @@ async function saveQuizAttempt(score, wrongQuestions) {
 
 function resetQuiz() {
   userAnswers = {};
+  quizSaved = false;
   document.getElementById('quizSummaryCard').classList.add('hidden');
   const wrongSection = document.getElementById('quizWrongSection');
   if (wrongSection) wrongSection.classList.add('hidden');
@@ -474,6 +500,21 @@ function showToast(html) {
 function showAuthOverlay() {
   const overlay = document.getElementById('authOverlay');
   if (overlay) overlay.classList.remove('hidden');
+
+  // 預先填上學生上次輸入的英文姓名（免註冊流程的方便之處）
+  const nameInput = document.getElementById('studentUsername');
+  if (nameInput && !nameInput.value) {
+    try {
+      const saved = localStorage.getItem('butterflyhk:studentName');
+      if (saved) nameInput.value = saved;
+    } catch {
+      /* localStorage 不可用時忽略即可 */
+    }
+  }
+  // 讓學生可以直接打字，不必先點欄位
+  if (nameInput && !currentUser) {
+    setTimeout(() => nameInput.focus(), 60);
+  }
 }
 
 /** 隱藏登入視窗 / Hide the auth overlay */
@@ -487,9 +528,11 @@ function updateUserChip() {
   const chip = document.getElementById('userChip');
   const loginBtn = document.getElementById('loginBtn');
   const teacherBtn = document.getElementById('teacherPanelBtn');
+  const signOutBtn = document.getElementById('signOutBtn');
 
   if (chip) chip.classList.toggle('hidden', !currentUser);
   if (loginBtn) loginBtn.classList.toggle('hidden', !!currentUser);
+  if (signOutBtn) signOutBtn.classList.toggle('hidden', !currentUser);
 
   if (currentUser && chip) {
     const initial = (currentUser.displayName || currentUser.username || '?').trim().charAt(0);
@@ -522,21 +565,41 @@ async function handleAuthSubmit(e) {
 
   try {
     const data = new FormData(form);
+
+    // 基本欄位檢查（表單加了 novalidate，需要自行顯示訊息）
+    if (mode === 'student') {
+      const username = String(data.get('username') || '').trim();
+      if (!username) {
+        throw new Error('請輸入你的英文姓名。 / Please enter your English name.');
+      }
+    } else {
+      const email = String(data.get('teacherEmail') || '').trim();
+      const password = String(data.get('teacherPassword') || '');
+      if (!email) throw new Error('請輸入教師電郵。 / Please enter your teacher email.');
+      if (!password) throw new Error('請輸入密碼。 / Please enter your password.');
+    }
+
     if (mode === 'student') {
       const username = data.get('username');
-      const password = data.get('password');
-      const displayName = data.get('displayName');
-      currentUser = await signUpStudent(username, password, displayName);
+      currentUser = await signInStudentByName(username);
+      // 記住學生的姓名，下次開啟網站時自動填上，學生只需按一下。
+      try {
+        localStorage.setItem('butterflyhk:studentName', String(username || '').trim());
+      } catch {
+        /* localStorage 不可用（例如隱私模式）時忽略即可 */
+      }
       showToast(
-        '🎉 <span class="lang-zh">歡迎加入！你的測驗成績會自動記錄，老師可以看到了。</span><span class="lang-en">Welcome! Your quiz scores are now recorded for your teacher.</span>'
+        '🎉 <span class="lang-zh">你好！你的測驗成績會自動記錄，老師可以看到了。</span><span class="lang-en">Hello! Your quiz scores are now recorded for your teacher.</span>'
       );
     } else {
       const email = data.get('teacherEmail');
       const password = data.get('teacherPassword');
       currentUser = await teacherSignIn(email, password);
-      if (currentUser.role !== 'teacher') {
+      if (!currentUser || currentUser.role !== 'teacher') {
         await signOut();
-        throw new Error('這個帳號不是教師帳號。請使用老師帳號登入。');
+        throw new Error(
+          '這個帳號不是教師帳號。請使用老師帳號登入。 / This account is not a teacher account.'
+        );
       }
       showToast(
         '👩‍🏫 <span class="lang-zh">歡迎回來，老師！</span><span class="lang-en">Welcome back, teacher!</span>'
@@ -552,7 +615,7 @@ async function handleAuthSubmit(e) {
     submitBtn.disabled = false;
     submitBtn.textContent =
       mode === 'student'
-        ? '🎒 建立學生帳號並開始'
+        ? '🎒 開始學習'
         : '👩‍🏫 老師登入';
   }
 }
@@ -561,6 +624,12 @@ async function handleAuthSubmit(e) {
 async function handleSignOut() {
   await signOut();
   currentUser = null;
+  // 清除記住的姓名，避免共用電腦時下一位學生看到上一位的名字
+  try {
+    localStorage.removeItem('butterflyhk:studentName');
+  } catch {
+    /* localStorage 不可用時忽略即可 */
+  }
   updateUserChip();
   showToast(
     '👋 <span class="lang-zh">已登出。</span><span class="lang-en">Signed out.</span>'
@@ -584,9 +653,17 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => setLanguageMode(btn.getAttribute('data-lang-mode')));
   });
 
-  // 頁尾導覽
+  // 頁尾導覽（注意：頁尾用 data-footer-tab，不是 data-tab）
   document.querySelectorAll('[data-footer-tab]').forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-footer-tab');
+      // AI 導師不是分頁，而是浮動小視窗
+      if (target === 'chatbot') {
+        openChatbotWidget();
+        return;
+      }
+      switchTab(target);
+    });
   });
 
   // 品牌首頁
@@ -622,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('resetQuizBtn')?.addEventListener('click', resetQuiz);
   document.getElementById('retryQuizFromBannerBtn')?.addEventListener('click', resetQuiz);
   document.getElementById('reviewSpeciesBtn')?.addEventListener('click', () => switchTab('species'));
-  document.getElementById('showFinalScoreBtn')?.addEventListener('click', showQuizSummary);
+  document.getElementById('showFinalScoreBtn')?.addEventListener('click', () => showQuizSummary(!quizSaved));
 
   // 保育承諾
   document.querySelectorAll('.pledge-check').forEach(chk => {

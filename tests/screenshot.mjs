@@ -75,7 +75,7 @@ await sleep(4500);
 
 await shot('01-species');
 await shot('02-matching', `document.querySelector('[data-tab="matching"]').click()`);
-await shot('03-chatbot', `document.querySelector('[data-tab="chatbot"]').click()`);
+await shot('03-chatbot', `document.getElementById('chatFabBtn').click()`);
 await shot('04-quiz', `document.querySelector('[data-tab="quiz"]').click()`);
 await shot('05-conservation', `document.querySelector('[data-tab="conservation"]').click()`);
 await shot('06-resources', `document.querySelector('[data-tab="resources"]').click()`);

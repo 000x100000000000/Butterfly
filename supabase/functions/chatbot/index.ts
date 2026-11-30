@@ -35,6 +35,9 @@ const SCOPE_KEYWORDS = [
   '温度', '溫度', '太陽', '陽光', '日光浴', '飛行', '遷移', '越冬', '繁殖', '產卵',
   '孵化', '變態', '完全變態', '擬態', '警戒色', '保護色', '毒', '毒素', '群聚', '群飛',
   '生態系統', '食物鏈', '食物網', '碳', '污染', '全球暖化', '可持續', '永續',
+  // 泛用但與生態相關的詞：分類、分布、法例、研究、名錄、監測
+  '分類', '分布', '分佈', '法例', '條例', '規例', '研究', '調查', '名錄', '監測', '觀察',
+  '賞蝶', '標本', '捕捉', '標識', '野外',
 
   'ecolog', 'ecosystem', 'habitat', 'environment', 'conserv', 'protect', 'endanger',
   'species', 'biodiversity', 'pollinat', 'nectar', 'host plant', 'host-plant',
@@ -44,17 +47,29 @@ const SCOPE_KEYWORDS = [
   'summer', 'temperature', 'sunlight', 'sunbath', 'flight', 'migrat', 'overwinter',
   'breeding', 'hatch', 'egg-lay', 'lay egg', 'food chain', 'food web', 'pesticide',
   'insecticide', 'fungicide', 'pollution', 'global warming', 'sustainab',
+  // 泛用但與生態相關的英文詞
+  'classif', 'taxonomy', 'distribution', 'ordinance', 'legislation', 'conservation law',
+  'checklist', 'survey', 'research', 'field watch', 'watching code',
 ];
 
-/** 明確拒絕的範圍 / Explicitly refused topics */
+/** 明確拒絕的範圍 / Explicitly refused topics
+ *
+ * ⚠️ 這裡只列出「明確」要拒絕的字眼。
+ *    不要加入「歷史」「地理」「法律」「數學」這類單獨的泛用詞 ——
+ *    學生常會問「香港的保育法例」「蝴蝶的分類」「地理分布」，
+ *    那些屬於範圍內，用泛用詞會把它們全部誤殺。
+ *    泛用詞改以「法例 / 保育法例 / 作文 / 數學題」等複合詞表達。
+ */
 const OUT_OF_SCOPE_KEYWORDS = [
-  '數學', '數學題', '乘法', '除法', '微積分', '代數', '幾何', '方程式', '考試題目',
-  '物理', '化學', '生物課本', '歷史', '地理', '中文作文', '英文作文', '寫作', '作文題',
-  '政治', '宗教', '醫藥', '看病', '藥物', '法律', '法律諮詢', '股票', '投資', '加密貨幣',
-  '比特幣', '戀愛', '感情', '星座', '運氣', '遊戲攻略', '電影劇情',
-  'math', 'mathematics', 'algebra', 'geometry', 'calculus', 'physics', 'chemistry',
-  'essay', 'homework help', 'write me a', 'stock', 'crypto', 'bitcoin', 'dating',
-  'horoscope', 'astrology', 'legal advice', 'medical', 'diagnosis', 'prescription',
+  '數學題', '數學公式', '數學練習', '乘法題', '除法題', '微積分', '代數題', '幾何題', '方程式',
+  '物理題', '化學題', '生物課本', '歷史題', '地理題',
+  '中文作文', '英文作文', '作文題', '寫作題', '寫作文', '寫一篇', '幫我寫', '代寫',
+  '政治問題', '宗教問題', '醫藥', '看病', '食藥', '法律諮詢', '股票分析', '投資建議', '加密貨幣',
+  '比特幣', '戀愛', '感情', '星座運勢', '遊戲攻略', '電影劇情',
+  'math problem', 'maths problem', 'algebra problem', 'geometry problem', 'calculus problem',
+  'physics problem', 'chemistry problem', 'homework', 'essay', 'write me a', 'write my',
+  'stock pick', 'crypto', 'bitcoin', 'dating advice', 'horoscope', 'astrology',
+  'legal advice', 'medical advice', 'symptom', 'diagnosis', 'prescription',
 ];
 
 /** 判斷問題是否在允許範圍內 / Determine if a question is within the allowed scope */
@@ -62,7 +77,7 @@ function isInScope(question) {
   const q = String(question || '').toLowerCase().trim();
   if (!q) return false;
 
-  // 先檢查明確拒絕的主題
+  // 命中任何「明確拒絕」的主題 → 直接拒絕
   for (const kw of OUT_OF_SCOPE_KEYWORDS) {
     if (q.includes(kw)) return false;
   }

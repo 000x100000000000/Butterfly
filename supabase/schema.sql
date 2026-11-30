@@ -106,6 +106,10 @@ drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
   for update using (auth.uid() = id)
   with check (auth.uid() = id);
+-- ⚠️ 僅靠上面的 RLS 政策不足以保護 role 欄位：
+--    學生可以 UPDATE 自己的 profile，把 role 由 'student' 改成 'teacher'，
+--    從而取得讀取全班紀錄的權限（權限提升漏洞）。
+--    真正的保護由下面的 protect_profile_role 觸發器負責。
 
 -- quiz_attempts：學生只可看/寫自己的；教師可看全部；學生亦可讀自己的
 drop policy if exists "quiz_select_own_or_teacher" on public.quiz_attempts;
@@ -135,8 +139,10 @@ create policy "matching_insert_own" on public.matching_scores
   for insert with check (auth.uid() = user_id);
 
 -- =====================================================================
--- 6. 自動建立 profile（註冊時觸發）
---    學生自助註冊 → role 固定為 'student'，教師帳號不會被自助註冊佔用。
+-- 6. 自動建立 profile（帳號建立時觸發）
+--    學生只需輸入英文姓名，前端會自動建立內部帳號（學生看不到、也不用密碼）。
+--    建立時一併帶入 username（唯一識別碼）與 display_name（學生的英文姓名），
+--    role 固定為 'student'，教師帳號不會被學生自助流程佔用。
 -- =====================================================================
 create or replace function public.handle_new_user()
 returns trigger
@@ -149,7 +155,7 @@ begin
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)),
-    coalesce(new.raw_user_meta_data->>'display_name', new.raw_user_meta_data->>'username', '使用者'),
+    coalesce(new.raw_user_meta_data->>'display_name', new.raw_user_meta_data->>'username', '學生'),
     'student'
   )
   on conflict (id) do nothing;
@@ -161,6 +167,40 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- =====================================================================
+-- 6b. 保護 role 欄位，防止權限提升 / Protect the role column (privilege escalation)
+--     學生只可改自己的 display_name；role 只能由管理員（service_role / SQL）在
+--     後台以 UPDATE 直接設定，前端 API 無法提升權限。
+-- =====================================================================
+create or replace function public.protect_profile_role()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $
+begin
+  -- ⚠️ 必須用 session_user（真實的連線角色），不能用 current_user：
+  --    在 SECURITY DEFINER 函式內 current_user 會變成函式的擁有者，
+  --    令檢查永遠通過。session_user 則永遠是發出請求的原始角色。
+  --    PostgREST 的一般請求以「authenticated」角色連線 → 會被擋下；
+  --    由後台 SQL Editor / service_role 執行 → 可正常更改角色。
+  if new.role is distinct from old.role
+     and session_user not in ('postgres', 'service_role', 'supabase_admin') then
+    raise exception '不允許自行更改 role 欄位（權限提升防護）/ Changing the role column is not permitted';
+  end if;
+  if new.username is distinct from old.username
+     and session_user not in ('postgres', 'service_role', 'supabase_admin') then
+    raise exception '不允許自行更改 username 欄位 / Changing the username column is not permitted';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists on_protect_profile_role on public.profiles;
+create trigger on_protect_profile_role
+  before update on public.profiles
+  for each row execute function public.protect_profile_role();
 
 -- =====================================================================
 -- 7. 建立教師帳號的輔助腳本（手動執行 / 教師白名單）

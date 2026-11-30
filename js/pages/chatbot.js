@@ -148,13 +148,21 @@ async function sendMessage() {
 
     appendMessage('bot', data.reply, false, data.in_scope === false);
     if (data.suggestions?.length) renderSuggestions(data.suggestions);
+
+    // 儲存對話記錄，讓老師可以在儀表板看到學生的提問（輔導參考）
+    await saveChatMessage('user', text, data.in_scope !== false);
+    if (data.in_scope !== false) {
+      await saveChatMessage('assistant', data.reply, true);
+    }
   } catch (err) {
     typing?.remove();
+    console.error('AI 導師錯誤 / Chatbot error:', err);
     appendMessage(
       'bot',
-      '⚠️ 連接 AI 導師時出現問題，請稍後再試。（錯誤：' +
-        (err?.message || 'unknown') +
-        '）\n\nMeanwhile, you can still explore the Species Guide, play the Matching Game and take the Quiz!',
+      '⚠️ 連接 AI 導師時出現問題，請稍後再試。\n\n' +
+        'Meanwhile, you can still explore the Species Guide, play the Matching Game and take the Quiz!\n' +
+        '（小提示：如果你正在課室使用，請確認電腦已連上互聯網。）\n' +
+        '（Tip: if you are using this in class, please check that the computer is online.）',
       true
     );
   } finally {
@@ -167,6 +175,31 @@ async function sendMessage() {
 /** 產生 Edge Function 網址 / Build the Edge Function URL */
 function SUPABASE_FUNCTIONS_URL() {
   return `${SUPABASE_URL}/functions/v1`;
+}
+
+/**
+ * 儲存一則對話記錄 / Save a single chat message.
+ * 未登入的學生不會被記錄（跟測驗成績的處理一致）。
+ * @param {'user'|'assistant'} role
+ * @param {string} content
+ * @param {boolean} inScope 是否在蝴蝶／生態範疇內
+ */
+async function saveChatMessage(role, content, inScope) {
+  try {
+    const sb = await getSupabase();
+    if (!sb) return;
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) return; // 未登入 → 不記錄
+    const { error } = await sb.from('chat_messages').insert({
+      user_id: user.id,
+      role,
+      content: String(content || '').slice(0, 4000),
+      in_scope: !!inScope,
+    });
+    if (error) console.warn('無法儲存對話記錄 / Could not save chat message:', error.message);
+  } catch (err) {
+    console.warn('無法儲存對話記錄 / Could not save chat message:', err);
+  }
 }
 
 /** 顯示追問建議 / Render follow-up suggestions */

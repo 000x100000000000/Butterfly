@@ -66,7 +66,8 @@ function renderBoard() {
   els.board.innerHTML = pictures
     .map(card => `
       <div class="match-dropzone flex flex-col items-center justify-center gap-2.5 p-4 text-center"
-           data-picture-id="${card.pictureId}">
+           data-picture-id="${card.pictureId}" role="button" tabindex="0"
+           aria-label="配對區 ${card.zh} ${card.en}">
         <img src="${card.icon}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 object-contain pointer-events-none" />
         <div class="drop-target min-h-[2.75rem] w-full rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center px-2 py-1"
              data-drop-for="${card.pictureId}">
@@ -87,7 +88,10 @@ function renderTerms() {
   els.terms.innerHTML = terms
     .map(card => `
       <div class="match-card rounded-2xl border-2 border-emerald-200 bg-white px-4 py-3.5 shadow-sm flex items-center justify-between gap-2"
-           data-term-id="${card.termId}" data-match-key="${card.matchKey}">
+           data-term-id="${card.termId}" data-match-key="${card.matchKey}"
+           role="button" tabindex="0"
+           aria-pressed="false"
+           aria-label="${card.zh} ${card.en}">
         <div class="min-w-0 pointer-events-none">
           <p class="lang-zh text-base sm:text-lg font-bold text-emerald-900 leading-snug">${card.zh}</p>
           <p class="lang-en text-xs sm:text-sm font-semibold text-slate-600 leading-snug mt-0.5">${card.en}</p>
@@ -210,6 +214,18 @@ function attachTermListeners() {
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onCancel);
     });
+
+    // 鍵盤操作：Enter / 空白鍵選取詞語卡（讓學生不用滑鼠也能玩）
+    card.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      if (state.matchedKeys.has(card.dataset.matchKey)) return;
+      e.preventDefault();
+      if (card.dataset.selected === '1') {
+        selectTermCard(null);
+      } else {
+        selectTermCard(card);
+      }
+    });
   });
 }
 
@@ -218,6 +234,7 @@ function selectTermCard(card) {
   els.terms.querySelectorAll('.match-card').forEach(c => {
     const isSelected = c === card;
     c.dataset.selected = isSelected ? '1' : '0';
+    c.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
     c.classList.toggle('ring-2', isSelected);
     c.classList.toggle('ring-emerald-500', isSelected);
     c.classList.toggle('bg-emerald-50', isSelected);
@@ -232,6 +249,15 @@ function attachDropzoneListeners() {
       if (zone.classList.contains('filled')) return;
       const selected = els.terms.querySelector('.match-card[data-selected="1"]');
       if (!selected) return;
+      attemptMatch(selected, zone, target);
+    });
+    // 鍵盤操作：Enter / 空白鍵同樣可以完成配對
+    zone.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      if (zone.classList.contains('filled')) return;
+      const selected = els.terms.querySelector('.match-card[data-selected="1"]');
+      if (!selected) return;
+      e.preventDefault();
       attemptMatch(selected, zone, target);
     });
   });

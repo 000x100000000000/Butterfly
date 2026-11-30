@@ -132,10 +132,17 @@ let m = await evaluate(`(() => {
     return cards.some(c => label.includes(c.querySelector('p').textContent.trim()));
   });
 
+  // 模擬「點擊選取詞語卡」：遊戲監聽 pointerdown / pointerup
+  const tap = el => {
+    const opts = { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, clientX: 10, clientY: 10 };
+    el.dispatchEvent(new PointerEvent('pointerdown', opts));
+    window.dispatchEvent(new PointerEvent('pointerup', opts));
+  };
+
   // 故意先配錯一次
   const c0 = cards[0];
   const wrongZone = zones.find(z => z !== zoneFor(c0.dataset.matchKey));
-  c0.click(); wrongZone.click();
+  tap(c0); wrongZone.click();
 
   const afterWrong = {
     matched: document.querySelectorAll('#matchTerms .match-card.matched').length,
@@ -146,7 +153,7 @@ let m = await evaluate(`(() => {
   // 現在正確配對全部
   for (const card of cards) {
     const target = zoneFor(card.dataset.matchKey);
-    card.click();
+    tap(card);
     target.click();
   }
 
@@ -225,7 +232,7 @@ ok(summary.visible, '顯示總成績單');
 ok(/你的得分：\d+ \/ 10/.test(summary.title), `分數格式正確 (${summary.title})`);
 ok(summary.badge.length > 0, `顯示等級徽章 (${summary.badge})`);
 ok(summary.wrongVisible, '顯示答錯題目清單');
-ok(summary.wrongItems === 10, `答錯題目清單有 10 項 (got ${summary.wrongItems})`);
+ok(summary.wrongItems === 8, `答錯題目清單有 8 項（該次作答答對 2 題）(got ${summary.wrongItems})`);
 
 let reset = await evaluate(`(() => {
   document.getElementById('resetQuizBtn').click();
@@ -250,9 +257,11 @@ let a = await evaluate(`(() => {
   const teacherVisible = !document.getElementById('teacherAuthForm').classList.contains('hidden');
   const studentHidden = document.getElementById('studentAuthForm').classList.contains('hidden');
   document.querySelector('[data-auth-tab="student"]').click();
+  // 先記錄開啟狀態，再關閉
+  const overlayShown = !o.classList.contains('hidden');
   document.getElementById('authCloseBtn').click();
   return {
-    overlayShown: !o.classList.contains('hidden'),
+    overlayShown,
     studentVisible, teacherHidden, teacherVisible, studentHidden,
     closed: o.classList.contains('hidden'),
   };
@@ -264,20 +273,26 @@ ok(a.teacherVisible, '可切換至教師表單');
 ok(a.studentHidden, '切換後學生表單隱藏');
 ok(a.closed, '可關閉登入視窗');
 
-// ---------- 8. 表單驗證 ----------
-section('8. 註冊表單驗證 (Form validation)');
+// ---------- 8. 表單驗證（只需英文姓名，無密碼）----------
+section('8. 學生表單驗證 (Student form validation)');
 let v = await evaluate(`(async () => {
   document.getElementById('loginBtn').click();
   const form = document.getElementById('studentAuthForm');
   form.querySelector('#studentUsername').value = '';
-  form.querySelector('#studentPassword').value = '';
   form.requestSubmit();
   await new Promise(r => setTimeout(r, 500));
   const err = form.querySelector('[data-auth-error]');
-  return { visible: !err.classList.contains('hidden'), text: err.textContent };
+  return {
+    visible: !err.classList.contains('hidden'),
+    text: err.textContent,
+    hasPasswordField: !!form.querySelector('#studentPassword'),
+    hasDisplayNameField: !!form.querySelector('#studentDisplayName'),
+  };
 })()`);
-ok(v.visible, '空白表單會顯示錯誤訊息');
+ok(v.visible, '空白姓名會顯示錯誤訊息');
 ok(v.text.length > 0, `錯誤訊息內容: "${v.text}"`);
+ok(!v.hasPasswordField, '學生表單沒有密碼欄位');
+ok(!v.hasDisplayNameField, '學生表單只有一個姓名欄位');
 
 // ---------- 9. 語言切換 ----------
 section('9. 語言切換 (Language switching)');
@@ -297,15 +312,17 @@ for (const mode of ['zh', 'en', 'bi']) {
 // ---------- 10. AI 導師未設定時的提示 ----------
 section('10. AI 導師（未設定 Supabase 情境）');
 let c = await evaluate(`(async () => {
-  document.querySelector('[data-tab="chatbot"]').click();
+  // AI 導師是浮動小視窗，不是分頁
+  document.getElementById('chatFabBtn').click();
   document.getElementById('chatInput').value = '蝴蝶的生長過程是甚麼？';
   document.getElementById('chatForm').requestSubmit();
-  await new Promise(r => setTimeout(r, 800));
+  await new Promise(r => setTimeout(r, 1500));
   const msgs = [...document.querySelectorAll('.chat-msg')];
   return { count: msgs.length, last: msgs[msgs.length-1]?.textContent?.slice(0,80) };
 })()`);
 ok(c.count >= 3, `送出問題後有回覆 (got ${c.count} msgs)`);
-ok(/尚未啟用|尚未設定|Supabase/.test(c.last || ''), `顯示「尚未設定」提示 (${c.last})`);
+// 設定已填寫時會實際連線（離線環境 → 顯示連線錯誤提示）；未填寫 → 顯示「尚未設定」
+ok(/尚未啟用|尚未設定|Supabase|連接 AI 導師時出現問題|暫時未能/.test(c.last || ''), `顯示適當的錯誤提示 (${(c.last||'').slice(0,40)})`);
 
 // ---------- 11. 教師儀表板 ----------
 section('11. 教師儀表板 (Teacher dashboard)');

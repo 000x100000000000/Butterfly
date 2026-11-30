@@ -313,12 +313,12 @@ auth_overlay = '''
           <span class="text-3xl">🦋</span>
           <div>
             <h2 class="font-extrabold text-lg leading-tight">
-              <span class="lang-zh">蝶舞香港 · 登入</span>
-              <span class="lang-en">Butterflies of HK · Log In</span>
+              <span class="lang-zh">蝶舞香港 · 開始學習</span>
+              <span class="lang-en">Butterflies of HK · Get Started</span>
             </h2>
             <p class="text-xs text-emerald-100">
-              <span class="lang-zh">登入後你的測驗成績會被記錄，老師可以針對你答錯的題目輔導。</span>
-              <span class="lang-en">Log in so your quiz scores are recorded and your teacher can coach you.</span>
+              <span class="lang-zh">輸入英文姓名即可開始，無需註冊或密碼。老師可以看到你的成績並針對答錯的題目輔導。</span>
+              <span class="lang-en">Just enter your English name — no sign-up, no password. Your teacher can see your scores and coach you.</span>
             </p>
           </div>
         </div>
@@ -329,31 +329,23 @@ auth_overlay = '''
         <button type="button" data-auth-tab="teacher" class="auth-tab">👩‍🏫 <span class="lang-zh">教師</span><span class="lang-en">Teacher</span></button>
       </div>
 
-      <!-- 學生註冊 / Student sign-up -->
-      <form id="studentAuthForm" data-mode="student" class="p-5 space-y-3.5">
+      <!-- 學生：只需輸入英文姓名 / Student: just an English name -->
+      <form id="studentAuthForm" data-mode="student" class="p-5 space-y-3.5" novalidate>
         <div data-auth-error class="auth-error hidden"></div>
         <div>
           <label for="studentUsername" class="block text-xs font-bold text-slate-700 mb-1.5">
-            <span class="lang-zh">暱稱（登入帳號）</span><span class="lang-en">Nickname (your login name)</span>
+            <span class="lang-zh">你的英文姓名</span><span class="lang-en">Your English name</span>
           </label>
-          <input type="text" id="studentUsername" name="username" required maxlength="24" autocomplete="username" class="auth-input" placeholder="例：陳大文" />
+          <input type="text" id="studentUsername" name="username" required maxlength="24" autocomplete="name" class="auth-input" placeholder="e.g. Chan Tai Man" />
+          <p class="text-[10px] text-slate-500 mt-1.5 leading-relaxed">
+            <span class="lang-zh">只需輸入姓名，無需密碼。成績會自動記錄，老師可以看到。</span>
+            <span class="lang-en">Just enter your name — no password needed. Your scores are saved automatically.</span>
+          </p>
         </div>
-        <div>
-          <label for="studentDisplayName" class="block text-xs font-bold text-slate-700 mb-1.5">
-            <span class="lang-zh">顯示名稱（選填）</span><span class="lang-en">Display name (optional)</span>
-          </label>
-          <input type="text" id="studentDisplayName" name="displayName" maxlength="24" class="auth-input" placeholder="例：陳大文（6A班）" />
-        </div>
-        <div>
-          <label for="studentPassword" class="block text-xs font-bold text-slate-700 mb-1.5">
-            <span class="lang-zh">密碼（最少 6 個字元）</span><span class="lang-en">Password (min. 6 characters)</span>
-          </label>
-          <input type="password" id="studentPassword" name="password" required minlength="6" autocomplete="new-password" class="auth-input" placeholder="••••••" />
-        </div>
-        <button type="submit" class="auth-btn">🎒 <span class="lang-zh">建立學生帳號並開始</span><span class="lang-en">Create Student Account & Start</span></button>
+        <button type="submit" class="auth-btn">🎒 <span class="lang-zh">開始學習</span><span class="lang-en">Start Learning</span></button>
         <p class="text-[10px] text-slate-500 text-center leading-relaxed">
-          <span class="lang-zh">首次使用會自動建立新帳號；之後用同一個暱稱和密碼登入即可。</span>
-          <span class="lang-en">A new account is created on first use. Log in with the same nickname and password next time.</span>
+          <span class="lang-zh">下次只要輸入相同的姓名，就會看到之前的成績。</span>
+          <span class="lang-en">Next time, enter the same name to see your previous results.</span>
         </p>
       </form>
 

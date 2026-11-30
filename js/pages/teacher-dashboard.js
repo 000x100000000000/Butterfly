@@ -197,8 +197,8 @@ function renderMissedQuestions() {
                     : ''
                 }
               </div>
-              <p class="lang-zh text-sm font-bold text-slate-900 leading-snug">${q.question}</p>
-              <p class="lang-en text-xs text-slate-600 leading-snug mt-0.5">${q.enQuestion}</p>
+              <p class="lang-zh text-sm font-bold text-slate-900 leading-snug">${escapeHtml(q.question)}</p>
+              <p class="lang-en text-xs text-slate-600 leading-snug mt-0.5">${escapeHtml(q.enQuestion)}</p>
             </div>
             <div class="text-right shrink-0">
               <p class="text-lg font-extrabold text-slate-900">${q.wrongCount}</p>
@@ -209,13 +209,13 @@ function renderMissedQuestions() {
             <div class="qbar-fill ${barColor}" style="width: ${Math.min(100, pct)}%"></div>
           </div>
           <p class="text-[11px] text-slate-500 mb-2">
-            <span class="lang-zh">答錯率 ${pct}%　${commonWrong ? `最常見的錯誤答案：${commonWrong}` : ''}</span>
-            <span class="lang-en">${pct}% wrong${commonWrong ? ` · Most common wrong answer: ${commonWrong}` : ''}</span>
+            <span class="lang-zh">答錯率 ${pct}%　${commonWrong ? `最常見的錯誤答案：${escapeHtml(commonWrong)}` : ''}</span>
+            <span class="lang-en">${pct}% wrong${commonWrong ? ` · Most common wrong answer: ${escapeHtml(commonWrong)}` : ''}</span>
           </p>
           <div class="bg-emerald-50/70 border border-emerald-100 rounded-lg p-2.5 text-[11px] leading-relaxed">
-            <p class="font-bold text-emerald-800 mb-0.5">✓ <span class="lang-zh">正確答案：</span><span class="lang-en">Correct answer: </span>${q.correctText}</p>
-            <p class="lang-zh text-slate-700">${q.explanation}</p>
-            <p class="lang-en text-slate-600">${q.enExplanation}</p>
+            <p class="font-bold text-emerald-800 mb-0.5">✓ <span class="lang-zh">正確答案：</span><span class="lang-en">Correct answer: </span>${escapeHtml(q.correctText)}</p>
+            <p class="lang-zh text-slate-700">${escapeHtml(q.explanation)}</p>
+            <p class="lang-en text-slate-600">${escapeHtml(q.enExplanation)}</p>
           </div>
         </div>`;
     })
@@ -276,7 +276,9 @@ function renderStudentTable() {
                 <p class="font-bold text-slate-900 text-sm truncate">${escapeHtml(
                   p.display_name || p.username
                 )}</p>
-                <p class="text-[11px] text-slate-500 truncate">@${escapeHtml(p.username)}</p>
+                <p class="text-[11px] text-slate-500 truncate" title="${escapeHtml(p.username)}">${escapeHtml(
+                  p.username
+                )}</p>
               </div>
             </div>
           </td>
@@ -319,7 +321,7 @@ function openStudentModal(userId) {
   const chats = state.chatMessages.filter(c => c.user_id === userId);
 
   els.modalTitle.textContent = profile.display_name || profile.username;
-  els.modalSubtitle.textContent = `@${profile.username} · ${attempts.length} 次測驗 · ${chats.length} 則 AI 提問`;
+  els.modalSubtitle.textContent = `${profile.display_name || profile.username} · ${attempts.length} 次測驗 · ${chats.length} 則 AI 提問`;
 
   const best = attempts.length ? Math.max(...attempts.map(a => a.score)) : 0;
   const avg = attempts.length
@@ -380,18 +382,18 @@ function openStudentModal(userId) {
             <span class="font-bold text-amber-900">Q${w.qNum} · <span class="lang-zh">錯 ${w.times} 次</span><span class="lang-en">wrong ${w.times}×</span></span>
             <span class="wrong-q-badge">${w.times}</span>
           </div>
-          <p class="lang-zh text-slate-700 font-semibold">${w.question}</p>
-          <p class="lang-en text-slate-600">${w.enQuestion}</p>
+          <p class="lang-zh text-slate-700 font-semibold">${escapeHtml(w.question)}</p>
+          <p class="lang-en text-slate-600">${escapeHtml(w.enQuestion)}</p>
           <p class="text-rose-700">
             ✗ <span class="lang-zh">學生選了：</span><span class="lang-en">Chosen: </span>${escapeHtml(
               [...w.chosen].join('、') || '—'
             )}
           </p>
           <p class="text-emerald-700 font-semibold">
-            ✓ <span class="lang-zh">正確答案：</span><span class="lang-en">Correct: </span>${w.correctText}
+            ✓ <span class="lang-zh">正確答案：</span><span class="lang-en">Correct: </span>${escapeHtml(w.correctText)}
           </p>
-          <p class="lang-zh text-slate-600 leading-relaxed">${w.explanation}</p>
-          <p class="lang-en text-slate-500 leading-relaxed">${w.enExplanation}</p>
+          <p class="lang-zh text-slate-600 leading-relaxed">${escapeHtml(w.explanation)}</p>
+          <p class="lang-en text-slate-500 leading-relaxed">${escapeHtml(w.enExplanation)}</p>
         </div>`
       )
       .join('');

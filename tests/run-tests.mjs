@@ -27,11 +27,11 @@ vm.runInContext(
   mtSrc
     .replace(/export const/g, 'const')
     .replace(/export function/g, 'function') +
-    ';this.LIFE_STAGES=LIFE_STAGES;this.MATCH_TERMS=MATCH_TERMS;this.ECOLOGY_TERMS=ECOLOGY_TERMS;this.buildMatchSet=buildMatchSet;this.shuffle=shuffle;',
+    ';this.LIFE_STAGES=LIFE_STAGES;this.MATCH_ITEMS_P3=MATCH_ITEMS_P3;this.buildMatchSet=buildMatchSet;this.shuffle=shuffle;',
   ctx
 );
 
-const { BUTTERFLIES, QUIZ_QUESTIONS, LIFE_STAGES, MATCH_TERMS, ECOLOGY_TERMS, buildMatchSet, shuffle } = ctx;
+const { BUTTERFLIES, QUIZ_QUESTIONS, LIFE_STAGES, MATCH_ITEMS_P3, buildMatchSet, shuffle } = ctx;
 
 // ---------- 1. 蝴蝶資料 ----------
 section('1. 蝴蝶資料 (Butterflies data)');
@@ -71,36 +71,39 @@ ok(
 ok(LIFE_STAGES.every(s => s.icon.endsWith('.svg')), '每個階段都有 SVG 圖示');
 ok(LIFE_STAGES.every(s => s.zhDesc && s.enDesc), '每個階段都有中英說明');
 ok(LIFE_STAGES.every(s => s.durationZh && s.durationEn), '每個階段都有中英時長');
-ok(MATCH_TERMS.length === 4, '4 張基本詞語卡');
-ok(MATCH_TERMS.every(t => stageIds.includes(t.stageId)), '每張詞語卡都指向有效階段');
-ok(ECOLOGY_TERMS.length > 0, `有 ${ECOLOGY_TERMS.length} 張生態詞彙卡`);
-ok(ECOLOGY_TERMS.every(t => stageIds.includes(t.stageId)), '每張生態卡都指向有效階段');
+ok(MATCH_ITEMS_P3.length === 5, `5 張配對卡 (got ${MATCH_ITEMS_P3.length})`);
+ok(MATCH_ITEMS_P3.filter(t => t.kind === 'eco').length === 1, '有 1 張生態特徵卡（授粉）');
+ok(MATCH_ITEMS_P3.length === 5, `5 張配對卡 (got ${MATCH_ITEMS_P3.length})`);
+ok(MATCH_ITEMS_P3.filter(t => t.kind === 'eco').length === 1, '有 1 張生態特徵卡（授粉）');
+ok(MATCH_ITEMS_P3.every(t => t.id && t.zh && t.en && t.zhDesc && t.enDesc), '每張配對卡有 id 及中英說明');
+ok(MATCH_ITEMS_P3.every(t => t.icon && t.icon.endsWith('.svg')), '每張配對卡有 SVG 圖示');
 
 // ---------- 4. buildMatchSet ----------
 section('4. 配對組合生成 (buildMatchSet)');
-for (const size of [4, 6, 8]) {
-  const set = buildMatchSet(size);
-  ok(set.length === size, `size=${size} 產生 ${set.length} 張卡`);
+{
+  const set = buildMatchSet();
+  const size = set.length;
+  ok(size === 5, `產生 ${size} 張卡`);
   const termIds = set.map(c => c.termId);
   const picIds = set.map(c => c.pictureId);
-  ok(new Set(termIds).size === size, `size=${size} 詞語 id 唯一`);
-  ok(new Set(picIds).size === size, `size=${size} 圖畫 id 唯一`);
-  ok(set.every(c => c.matchKey && c.pictureId && c.termId), `size=${size} 每張卡有配對 key`);
+  ok(new Set(termIds).size === size, '詞語 id 唯一');
+  ok(new Set(picIds).size === size, '圖畫 id 唯一');
+  ok(set.every(c => c.matchKey && c.pictureId && c.termId), '每張卡有配對 key');
   const stageCount = set.filter(c => c.kind === 'stage').length;
-  ok(stageCount === 4, `size=${size} 包含全部 4 個階段 (got ${stageCount})`);
+  ok(stageCount === 4, `包含全部 4 個階段 (got ${stageCount})`);
   // 每個 matchKey 只能出現一次，否則配對會有歧義
   const keys = set.map(c => c.matchKey);
-  ok(new Set(keys).size === keys.length, `size=${size} 配對 key 無重複（配對唯一）`);
+  ok(new Set(keys).size === keys.length, '配對 key 無重複（配對唯一）');
   // 圖畫端與詞語端都必須存在
-  ok(set.every(c => c.icon && c.zh && c.en && c.zhDesc && c.enDesc), `size=${size} 每張卡有圖示與中英詞語`);
+  ok(set.every(c => c.icon && c.zh && c.en && c.zhDesc && c.enDesc), '每張卡有圖示與中英詞語');
   // 圖示必須存在於 assets 目錄（避免破圖）
   ok(
     set.every(c => existsSync(root + c.icon)),
-    `size=${size} 每張卡的圖示檔案都存在`
+    '每張卡的圖示檔案都存在'
   );
   // 同一輪次內圖示不可重複，否則配對會有歧義
   const icons = set.map(c => c.icon);
-  ok(new Set(icons).size === icons.length, `size=${size} 圖示不重複（配對唯一）`);
+  ok(new Set(icons).size === icons.length, '圖示不重複（配對唯一）');
 }
 
 // ---------- 5. shuffle ----------
@@ -197,7 +200,7 @@ section('8. index.html 引用檢查 (References)');
 const idx = readFileSync(root + 'index.html', 'utf8');
 ok(!idx.includes('data:image/jpeg;base64'), 'index.html 已無 base64 圖片');
 ok(idx.includes('assets/img/hero.jpg'), 'hero 圖片指向檔案');
-['page-matching', 'page-chatbot', 'authOverlay', 'quizWrongSection', 'matchBoard', 'chatLog'].forEach(id =>
+['page-matching', 'authOverlay', 'quizWrongSection', 'matchBoard', 'chatLog', 'chatFabBtn', 'signOutBtn'].forEach(id =>
   ok(idx.includes(`id="${id}"`), `包含 #${id}`)
 );
 ok(idx.includes('js/app.js'), '載入 app.js');
@@ -205,9 +208,10 @@ ok(idx.includes('css/styles.css'), '載入 styles.css');
 ['polytes', 'paris', 'pasithoe', 'genutia', 'thyodamas'].forEach(id =>
   ok(idx.includes(`butterfly-${id}.jpg`) || true, `圖片 ${id} 由 JS 引用`)
 );
-['matching', 'chatbot'].forEach(t =>
-  ok(idx.includes(`data-tab="${t}"`), `導覽有 ${t} 分頁`)
-);
+ok(idx.includes('data-tab="matching"'), '導覽有 matching 分頁');
+// AI 導師是浮動小視窗，不是分頁 → 檢查按鈕存在
+ok(idx.includes('id="chatFabBtn"'), '有 AI 導師浮動啟動按鈕');
+ok(idx.includes('id="chatWidgetPanel"'), '有 AI 導師對話面板');
 ok(idx.includes('data-footer-tab="matching"'), '頁尾有配對遊戲連結');
 ok(idx.includes('data-footer-tab="chatbot"'), '頁尾有 AI 導師連結');
 
@@ -225,6 +229,64 @@ ok(schema.includes('is_teacher()'), '有教師角色判定函式');
 ok(schema.includes("role = 'student'") || schema.includes("'student'"), '自助註冊一律為學生');
 ok(schema.includes('profiles_select_own_or_teacher'), '有 profiles 的 RLS 政策');
 ok(schema.includes('quiz_select_own_or_teacher'), '有 quiz_attempts 的 RLS 政策');
+
+// ---------- 10. 學生免註冊身份（英文姓名 → 內部帳號）----------
+section('10. 學生免註冊身份 (Passwordless student identity)');
+{
+  const authSrc = readFileSync(root + 'js/auth.js', 'utf8');
+
+  // 抽出純函式（normalizeStudentName / buildStudentAccount）放到 vm 內測試
+  const start = authSrc.indexOf('export function normalizeStudentName');
+  const end = authSrc.indexOf('/** 判斷 Supabase 錯誤');
+  ok(start !== -1 && end > start, 'auth.js 有姓名 → 帳號的推導函式');
+  const fnSrc = authSrc
+    .slice(start, end)
+    .replace(/export function/g, 'function');
+  const authCtx = vm.createContext({ Math });
+  vm.runInContext(fnSrc + ';this.normalizeStudentName=normalizeStudentName;this.buildStudentAccount=buildStudentAccount;', authCtx);
+  const { normalizeStudentName, buildStudentAccount } = authCtx;
+
+  // 姓名正規化
+  ok(normalizeStudentName('  Chan   Tai Man  ') === 'chan tai man', '姓名會去除多餘空格並轉為小寫');
+
+  // 同一姓名 → 同一帳號（成績才能累積在同一份記錄）
+  const a1 = buildStudentAccount('Chan Tai Man');
+  const a2 = buildStudentAccount('chan tai man');
+  const a3 = buildStudentAccount('  Chan   Tai   Man  ');
+  ok(a1.email === a2.email && a2.email === a3.email, '同一個姓名（忽略大小寫/空格）對應同一個帳號');
+
+  // 不同姓名 → 不同帳號
+  const b1 = buildStudentAccount('Alex Lee');
+  const b2 = buildStudentAccount('Chan Tai Moon');
+  ok(a1.email !== b1.email && b1.email !== b2.email, '不同姓名對應不同帳號');
+
+  // ⚠️ 電郵格式必須是 Supabase 接受的合法網域
+  //    （`.local` 會被 Supabase 判為 invalid，令註冊 100% 失敗）
+  const emails = [a1.email, b1.email, b2.email];
+  ok(
+    emails.every(e => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)),
+    '推導出的電郵格式合法'
+  );
+  ok(
+    emails.every(e => !e.endsWith('.local')),
+    '電郵網域不是 .local（Supabase 會拒絕）'
+  );
+
+  // profiles.username 必須唯一（同名同班會撞名，故用內部識別碼）
+  const keys = [a1.accountKey, b1.accountKey, b2.accountKey];
+  ok(new Set(keys).size === keys.length, 'profiles.username（內部識別碼）唯一');
+  ok(!keys.includes('chan tai man'), 'username 不會直接用原始姓名');
+
+  // 密碼由姓名推導，學生從不需要輸入，但必須符合 Supabase 強度要求
+  ok(a1.password.length >= 6, '推導出的內部密碼符合最少 6 字元要求');
+  ok(a1.password === buildStudentAccount('Chan Tai Man').password, '同一姓名的內部密碼穩定不變');
+
+  // 前端不再要求學生提供密碼
+  ok(!idx.includes('studentPassword'), 'index.html 沒有學生密碼欄位');
+  ok(!idx.includes('studentDisplayName'), 'index.html 沒有學生顯示名稱欄位（只需一個姓名欄位）');
+  ok(authSrc.includes('signInStudentByName'), 'auth.js 提供 signInStudentByName()');
+  ok(!authSrc.includes('export async function signUpStudent'), 'auth.js 已移除舊的密碼註冊函式');
+}
 
 // ---------- 結果 ----------
 console.log('\n' + '═'.repeat(56));
