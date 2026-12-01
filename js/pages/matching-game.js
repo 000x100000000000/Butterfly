@@ -7,7 +7,7 @@
  */
 
 import { buildMatchSet, shuffle } from '../data/matching.js';
-import { getSupabase, getCurrentUser } from '../auth.js';
+import { getSupabase, getCurrentUser, queuePendingScore } from '../auth.js';
 
 const state = {
   cards: [],
@@ -16,6 +16,7 @@ const state = {
   startTime: 0,
   attempts: 0,
   completed: false,
+  toastTimer: null,
 };
 
 let els = {};
@@ -401,12 +402,32 @@ async function finishGame() {
     const user = await getCurrentUser();
     const sb = await getSupabase();
     if (user && sb) {
-      await sb.from('matching_scores').insert({
+      const { error } = await sb.from('matching_scores').insert({
         user_id: user.id,
         score,
         total,
         seconds,
       });
+      if (error) throw error;
+    } else {
+      // 學生可能先玩遊戲、之後才輸入姓名 —— 先暫存，輸入姓名後自動補存，
+      // 否則這次的配對成績會白白流失，老師只會看到 0。
+      queuePendingScore({ kind: 'matching', score, total, seconds });
+      console.info('尚未輸入姓名，配對成績暫存待補存。/ Matching score queued until the student name is entered.');
+
+      // 提醒學生輸入姓名，讓這次的成績歸屬到他/她名下
+      const toast = document.getElementById('toastNotice');
+      if (toast) {
+        const span = toast.querySelector('span:last-child');
+        if (span) {
+          span.innerHTML =
+            '🎒 <span class="lang-zh">輸入你的英文姓名，這次配對成績就會記錄給老師！</span>' +
+            '<span class="lang-en">Enter your English name to save this matching score for your teacher!</span>';
+        }
+        toast.classList.remove('hidden');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => toast.classList.add('hidden'), 6000);
+      }
     }
   } catch (e) {
     console.warn('無法儲存配對成績 / Could not save matching score:', e);

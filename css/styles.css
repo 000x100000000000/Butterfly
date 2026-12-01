@@ -3,11 +3,45 @@
    Main stylesheet
    ============================================================ */
 
+html {
+  /* 防止橫向捲動，但不可用 overflow-x: hidden ——
+     那會讓 body 成為滾動容器，令 position: sticky 的頂部橫欄
+     在 Safari / Firefox 上完全失效（Chrome 反而正常）。
+     overflow-x: clip 只裁剪、不建立滾動容器，是 sticky 安全的做法。
+     舊瀏覽器不支援 clip 時退回 hidden（sticky 仍可用，只是橫向捲動被鎖）。 */
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 body {
   font-family: 'Noto Sans TC', 'Inter', sans-serif;
   background-color: #f8faf8;
   color: #1e293b;
   overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* ============================================================
+   頂部固定橫欄 / Sticky top bar
+   確保在各種瀏覽器都固定在頂部，且背景不透出下方內容
+   ============================================================ */
+#siteHeader {
+  position: -webkit-sticky; /* Safari 舊版本需要 */
+  position: sticky;
+  top: 0;
+  /* 避免毛玻璃在某些瀏覽器下透出滾動內容 */
+  background-color: rgba(255, 255, 255, 0.97);
+  /* 確保 sticky 生效：祖先不可有 transform / overflow 建立捲動容器 */
+  will-change: transform;
+}
+
+/* 支援 backdrop-filter 的瀏覽器才套用模糊效果 */
+@supports (backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px)) {
+  #siteHeader {
+    background-color: rgba(255, 255, 255, 0.85);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
 }
 
 .tab-btn.active {

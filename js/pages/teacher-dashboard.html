@@ -14,37 +14,40 @@
 </head>
 <body class="min-h-screen bg-slate-50">
 
-  <!-- ==================== 頂部導覽 / Top bar ==================== -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-emerald-100 shadow-sm no-print">
+  <!-- ==================== 頂部導覽 / Top bar ====================
+       ⚠️ 固定在頂部的關鍵：overflow-x 必須是 clip 而非 hidden
+          （hidden 會令 body 成為滾動容器，Safari/Firefox 上 sticky 會失效）
+          → 見 css/styles.css -->
+  <header id="siteHeader" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-emerald-100 shadow-sm no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-wrap items-center justify-between py-3 gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white font-bold text-xl shadow-sm">👩‍🏫</div>
-          <div>
-            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+      <div class="flex flex-wrap items-center justify-between py-2.5 gap-2">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shrink-0">👩‍🏫</div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight leading-tight">
               <span class="lang-zh">教師儀表板</span>
               <span class="lang-en">Teacher Dashboard</span>
             </h1>
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-slate-500 leading-tight">
               <span class="lang-zh">蝶舞香港 · 學生學習記錄</span>
               <span class="lang-en">Butterflies of HK · Student Learning Records</span>
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group">
-            <button type="button" data-lang-mode="bi" class="lang-pill active px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 transition">中/EN</button>
-            <button type="button" data-lang-mode="zh" class="lang-pill px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 transition">中文</button>
-            <button type="button" data-lang-mode="en" class="lang-pill px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 transition">EN</button>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0" role="group">
+            <button type="button" data-lang-mode="bi" class="lang-pill active px-2 py-1 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition">中/EN</button>
+            <button type="button" data-lang-mode="zh" class="lang-pill px-2 py-1 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition">中文</button>
+            <button type="button" data-lang-mode="en" class="lang-pill px-2 py-1 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-700 transition">EN</button>
           </div>
-          <button type="button" id="printBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <button type="button" id="printBtn" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
             🖨️ <span class="lang-zh">列印</span> <span class="lang-en">Print</span>
           </button>
-          <a href="../../index.html" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+          <a href="../../index.html" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
             🦋 <span class="lang-zh">返回網站</span> <span class="lang-en">Back to Site</span>
           </a>
-          <button type="button" id="signOutBtn" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+          <button type="button" id="signOutBtn" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
             <span class="lang-zh">登出</span> <span class="lang-en">Sign out</span>
           </button>
         </div>

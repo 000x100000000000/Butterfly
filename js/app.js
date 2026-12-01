@@ -16,6 +16,9 @@ import {
   signIn as teacherSignIn,
   signOut,
   bindAuthStateChange,
+  pendingScores,
+  queuePendingScore,
+  flushPendingScores as flushPendingScoresShared,
 } from './auth.js';
 import { isSupabaseConfigured } from './config.js';
 import { initMatchingGame } from './pages/matching-game.js';
@@ -390,8 +393,15 @@ function showQuizSummary(persist = true) {
 async function saveQuizAttempt(score, wrongQuestions) {
   if (!isSupabaseConfigured()) return;
   if (!currentUser) {
-    // 學生只需輸入英文姓名即可記錄成績；未輸入就提示一下，避免成績白白流失。
-    console.info('未輸入姓名，測驗成績不會被記錄。（請輸入英文姓名讓老師看到你的成績）');
+    // 學生只需輸入英文姓名即可記錄成績 —— 先暫存，輸入姓名後會自動補存。
+    console.info('尚未輸入姓名，成績暫存待補存。（請輸入英文姓名讓老師看到你的成績）');
+    queuePendingScore({
+      kind: 'quiz',
+      score,
+      wrongQuestions,
+      total: QUIZ_QUESTIONS.length,
+      answers: buildQuizAnswers(),
+    });
     showToast(
       '🎒 <span class="lang-zh">輸入你的英文姓名，這次成績就會記錄給老師！</span><span class="lang-en">Enter your English name to save this score for your teacher!</span>'
     );
@@ -402,25 +412,12 @@ async function saveQuizAttempt(score, wrongQuestions) {
   const sb = await getSupabase();
   if (!sb) return;
 
-  const answers = QUIZ_QUESTIONS.map((q, idx) => ({
-    qNum: q.qNum,
-    question: q.question,
-    enQuestion: q.enQuestion,
-    chosenIndex: userAnswers[idx] ?? null,
-    correctIndex: q.correctIndex,
-    isCorrect: userAnswers[idx] === q.correctIndex,
-    chosenText: userAnswers[idx] !== undefined ? q.options[userAnswers[idx]].zh : null,
-    correctText: q.options[q.correctIndex].zh,
-    explanation: q.explanation,
-    enExplanation: q.enExplanation,
-  }));
-
   try {
     const { error } = await sb.from('quiz_attempts').insert({
       user_id: currentUser.id,
       score,
       total: QUIZ_QUESTIONS.length,
-      answers,
+      answers: buildQuizAnswers(),
     });
     if (error) throw error;
     showToast(
@@ -432,6 +429,40 @@ async function saveQuizAttempt(score, wrongQuestions) {
       '⚠️ <span class="lang-zh">成績未能儲存，請稍後再試。</span><span class="lang-en">Could not save your score. Please try again later.</span>'
     );
   }
+}
+
+/**
+ * 補存暫存的成績 / Flush pending scores once the student identity is known.
+ * 學生輸入姓名（或老師登入）後呼叫，把先前答題卻沒有身份的成績寫回資料庫。
+ */
+async function flushPendingScores() {
+  const saved = await flushPendingScoresShared(currentUser);
+  if (saved > 0) {
+    showToast(
+      `✅ <span class="lang-zh">已補存 ${saved} 次成績，老師現在可以看到你的作答了！</span>` +
+        `<span class="lang-en">${saved} previous score(s) saved — your teacher can now see them!</span>`
+    );
+  }
+  return saved;
+}
+
+/**
+ * 建立本次作答的答案快照 / Build a snapshot of the current answers.
+ * 必須在答題當下呼叫 —— 補存時 userAnswers 可能已被改動。
+ */
+function buildQuizAnswers() {
+  return QUIZ_QUESTIONS.map((q, idx) => ({
+    qNum: q.qNum,
+    question: q.question,
+    enQuestion: q.enQuestion,
+    chosenIndex: userAnswers[idx] ?? null,
+    correctIndex: q.correctIndex,
+    isCorrect: userAnswers[idx] === q.correctIndex,
+    chosenText: userAnswers[idx] !== undefined ? q.options[userAnswers[idx]].zh : null,
+    correctText: q.options[q.correctIndex].zh,
+    explanation: q.explanation,
+    enExplanation: q.enExplanation,
+  }));
 }
 
 function resetQuiz() {
@@ -607,6 +638,8 @@ async function handleAuthSubmit(e) {
     }
     hideAuthOverlay();
     updateUserChip();
+    // 補存先前答題卻尚未有身份的成績 / Save any scores earned before signing in
+    flushPendingScores();
     form.reset();
   } catch (err) {
     errorBox.textContent = err.message || '登入失敗，請再試一次。';

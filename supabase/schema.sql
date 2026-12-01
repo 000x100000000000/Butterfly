@@ -79,6 +79,29 @@ alter table public.quiz_attempts  enable row level security;
 alter table public.chat_messages  enable row level security;
 alter table public.matching_scores enable row level security;
 
+-- ---------------------------------------------------------------------
+-- 5a. 表權限授予 / Grant table privileges
+--     ⚠️ 極重要 / CRITICAL:
+--     RLS 政策只會在「該角色已有基本存取權限」時才生效。
+--     若忘了以下的 GRANT，即使政策寫對了，API 一律回傳
+--     "permission denied for table profiles" (42501)，
+--     學生成績會完全寫不進去、老師也讀不到任何資料。
+--     anon 只用於登入／註冊；實際資料一律走 authenticated。
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles       to authenticated;
+grant select, insert          on public.quiz_attempts  to authenticated;
+grant select, insert          on public.matching_scores to authenticated;
+grant select, insert          on public.chat_messages  to authenticated;
+
+-- ⚠️ 刻意「不」授予 DELETE / UPDATE（成績表）：
+--    學生只能新增與讀取自己的記錄，不能刪改。
+--    成績一旦寫入就不可篡改，老師看到的數據才可信。
+--    教學演示後如需清資料，請由管理員在 SQL Editor 手動處理。
+
+-- 序列（若有 sequence 需要時一併授權） / Sequences
+grant usage, select on all sequences in schema public to authenticated;
+
 -- 輔助函式：判斷目前登入者是否為教師
 create or replace function public.is_teacher()
 returns boolean

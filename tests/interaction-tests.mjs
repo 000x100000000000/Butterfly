@@ -76,6 +76,20 @@ await sleep(4500);
 
 // ---------- 1. 初始渲染 ----------
 section('1. 初始渲染 (Initial render)');
+// 圖片載入需要網絡往返，SVG / 圖片可能仍在載入中 —— 稍等並重試，減少 flaky。
+async function waitForImages(selector, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = [];
+  while (Date.now() < deadline) {
+    last = await evaluate(
+      `[...document.querySelectorAll(${JSON.stringify(selector)})].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 }))`
+    );
+    if (last.length > 0 && last.every(i => i.ok)) return last;
+    await sleep(300);
+  }
+  return last;
+}
+
 let s = await evaluate(`({
   articles: document.querySelectorAll('#speciesGrid article').length,
   tabs: document.querySelectorAll('.tab-btn').length,
@@ -84,7 +98,6 @@ let s = await evaluate(`({
   quizOpts: document.querySelectorAll('[data-qidx]').length,
   chatMsgs: document.querySelectorAll('.chat-msg').length,
   heroImgLoaded: (() => { const i = document.querySelector('img[src="assets/img/hero.jpg"]'); return i ? i.complete && i.naturalWidth > 0 : false; })(),
-  svgIconsLoaded: [...document.querySelectorAll('#matchBoard img, #matchTerms img')].every(i => i.complete && i.naturalWidth > 0),
 })`);
 ok(s.articles === 5, `5 張蝴蝶卡片 (got ${s.articles})`);
 ok(s.tabs === 5, `5 個分頁 (got ${s.tabs})`);
@@ -93,12 +106,14 @@ ok(s.dropzones === 5, `5 個圖畫區 (got ${s.dropzones})`);
 ok(s.quizOpts === 40, `40 個測驗選項 (got ${s.quizOpts})`);
 ok(s.chatMsgs >= 1, `AI 導師歡迎訊息 (got ${s.chatMsgs})`);
 ok(s.heroImgLoaded, '主視覺圖片載入成功');
-ok(s.svgIconsLoaded, '所有 SVG 圖示載入成功');
+
+// SVG 圖示位於隱藏分頁（lazy loading），需等待載入完成
+const svgImgs = await waitForImages('#matchBoard img, #matchTerms img');
+ok(svgImgs.length > 0 && svgImgs.every(i => i.ok), `所有 SVG 圖示載入成功 (${svgImgs.filter(i => !i.ok).length} 張失敗)`);
 
 // 滾動到底部，觸發 lazy loading，確認全部蝴蝶圖片正常
 await evaluate(`window.scrollTo(0, document.body.scrollHeight)`);
-await sleep(2200);
-const imgs = await evaluate(`[...document.querySelectorAll('#speciesGrid img')].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 }))`);
+const imgs = await waitForImages('#speciesGrid img');
 ok(imgs.length === 5 && imgs.every(i => i.ok), `滾動後 5 張蝴蝶圖片全部載入成功 (${imgs.filter(i => !i.ok).length} 張失敗)`);
 await evaluate(`window.scrollTo(0, 0)`);
 await sleep(400);

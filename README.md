@@ -56,6 +56,13 @@ ButterflyHK/
 - 學生只能讀寫**自己的**記錄
 - 教師（`profiles.role = 'teacher'`）可讀取**全班**記錄
 
+> **⚠️ 如果 API 回傳 `permission denied for table profiles` (42501)**
+> 表示 RLS 政策雖然寫好了，但**缺少表級 GRANT 授權** ——
+> RLS 只在角色「已有基本存取權限」時才生效。
+> 執行 `supabase/fix-permissions.sql`（SQL Editor 貼上全文 → Run）即可修好，
+> 這個腳本可以重複執行，不會有副作用。
+> 症狀：學生成績完全寫不進去、老師讀不到任何資料。
+
 ### 步驟 3：填寫前端設定
 打開 `js/config.js`，填入：
 
@@ -97,17 +104,68 @@ supabase functions deploy chatbot --no-verify-jwt
 > 3. 學生的 session token 可以驗證後才呼叫 AI
 
 ### 步驟 5：建立教師帳號（白名單）
-教師註冊並不是開放的，老師帳號需要手動加入白名單：
+
+教師註冊並不是開放的，老師帳號需要手動加入白名單。流程分 **兩步**：
+
+**步驟 5.1 — 建立 Auth 帳號**
+
+方式一：用專案附上的腳本（會自動驗證登入並印出下一步的 SQL）：
+
+```bash
+node scripts/create-teacher.mjs teacher@school.edu.hk "你的密碼" "陳老師" teacher01
+```
+
+方式二：到 Supabase 後台 → **Authentication → Users → Add user → Create a new user**，
+自行設定 email、密碼，並把 **Auto Confirm User** 打勾。
+
+> ⚠️ 兩種方式都必須讓 email 處於「已確認」狀態，否則老師無法登入。
+> 後台建立帳號時勾選 Auto Confirm 即可。
+
+**步驟 5.2 — 提升為教師角色**
+
+到 Supabase 後台 → **SQL Editor** → 貼上以下 SQL → Run：
 
 ```sql
--- 1. 先在 Auth 後台用 Teacher Sign In 註冊老師，得到 email
--- 2. 執行以下 SQL 把他升級成教師角色
 UPDATE public.profiles
 SET role = 'teacher'
 WHERE id = (
   SELECT id FROM auth.users WHERE email = 'teacher@example.com'
 );
 ```
+
+完成後，該帳號在網站上按 **教師** 分頁就能登入並看到全班資料。
+
+> **如果 SQL 執行後仍顯示 0 rows updated**：代表該帳號的 `profiles` 資料列尚未建立
+> （`handle_new_user` 觸發器未安裝）。請改用這個版本，它會自行補建資料列：
+> ```sql
+> INSERT INTO public.profiles (id, username, display_name, role)
+> SELECT id, 'teacher01', '陳老師', 'teacher'
+> FROM auth.users WHERE email = 'teacher@example.com'
+> ON CONFLICT (id) DO UPDATE SET role = 'teacher';
+> ```
+>
+> 想確認是否成功，可執行這段檢查：
+> ```sql
+> SELECT u.email, p.username, p.display_name, p.role
+> FROM auth.users u
+> JOIN public.profiles p ON p.id = u.id
+> WHERE u.email = 'teacher@example.com';
+> ```
+> 看到 `role = teacher` 就成了。
+
+> **為什麼要分兩步？**
+> `profiles.role` 預設固定為 `'student'`，而 `protect_profile_role` 觸發器會刻意
+> **擋下任何來自前端 API 的 role 修改**（防止學生把自己升級成老師、偷看全班成績）。
+> 只有用管理員身份（SQL Editor / service_role）執行的 SQL 才能改動 role。
+
+> **如果 SQL 執行後仍看到 `role` 沒變化**：代表該帳號的 `profiles` 資料列尚未建立
+> （`handle_new_user` 觸發器未安裝）。請改用這個版本，它會自行補建：
+> ```sql
+> INSERT INTO public.profiles (id, username, display_name, role)
+> SELECT id, 'teacher01', '陳老師', 'teacher'
+> FROM auth.users WHERE email = 'teacher@example.com'
+> ON CONFLICT (id) DO UPDATE SET role = 'teacher';
+> ```
 
 ---
 
@@ -129,7 +187,20 @@ python3 -m http.server 8899 --bind 0.0.0.0
 node tests/run-tests.mjs          # 資料完整性檢查
 node tests/interaction-tests.mjs   # 互動測試（需 Chrome）
 node tests/flow-tests.mjs          # 學生免註冊流程測試（需 Chrome）
+node tests/teacher-flow-tests.mjs  # 教師登入流程測試（需 Chrome）
+node tests/score-tests.mjs         # 成績記錄回歸測試（需 Chrome）
+node tests/sticky-tests.mjs        # 頂部固定橫欄測試（需 Chrome）
 ```
+
+> **⚠️ 修改 CSS 時請注意：不要把 `overflow-x: clip` 改回 `overflow-x: hidden`**
+>
+> 最頂的橫欄是用 `position: sticky` 固定在頂部的。
+> 但 `overflow-x: hidden` 會讓 `html` / `body` **成為滾動容器** ——
+> 在 Safari 與 Firefox 上，這會令 `position: sticky` **完全失效**（Chrome 反而正常，
+> 所以很容易漏測）。`overflow-x: clip` 只裁剪、不建立滾動容器，才是安全的做法。
+>
+> 兩種寫法都保留是刻意的：`clip` 給支援的瀏覽器，`hidden` 是舊瀏覽器的 fallback。
+> `tests/sticky-tests.mjs` 會檢查這一點，避免日後不小心改回去。
 
 ---
 
@@ -140,6 +211,9 @@ node tests/flow-tests.mjs          # 學生免註冊流程測試（需 Chrome）
   - 系統會自動把姓名映射成一個固定的內部帳號，同一個姓名永遠對應同一份成績記錄
   - 首次輸入時自動建立帳號；之後再次輸入相同姓名即自動登入（大小寫／空格不影響）
   - 密碼由姓名在內部自動推導，學生從不需要輸入，也不會忘記
+  - **答題／玩遊戲的次序自由**：先答題再輸姓名、或先玩配對再輸姓名都可以 ——
+    成績會暫存在瀏覽器裡，輸入姓名後自動補寫入資料庫，老師一樣看得到
+    （暫存記錄也會存進 sessionStorage，學生中途重新整理頁面也不會遺失）
 - **教師**：email + 密碼登入，白名單驗證（教師權限必須保留，否則無法分辨全班資料）
 - **測驗記錄**：每次測驗自動儲存分數 + 每道答錯題目的題目、學生答案、正確答案、解析
 - **教師儀表板** (`js/pages/teacher-dashboard.html`)：

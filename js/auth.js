@@ -17,6 +17,94 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './config.js';
 
+/**
+ * 待儲存成績的共用佇列 / Shared queue of scores awaiting a student identity.
+ *
+ * 學生可能先答題（或先玩配對遊戲）、之後才輸入英文姓名。
+ * 若在身份確定前直接把成績丟棄，學生就永遠拿不���來 —— 老師只會看到一片空白。
+ * 因此先把成績存在這裡，等身份確定後統一補寫入資料庫。
+ *
+ * 放在 auth.js 是因為 app.js 與 matching-game.js 都需要用到它。
+ *
+ * 同時寫入 sessionStorage：學生若在輸入姓名之前重新整理頁面，
+ * 暫存的成績也不會消失。
+ */
+const PENDING_STORAGE_KEY = 'butterflyhk:pendingScores';
+
+/** 讀取暫存的成績 / Load queued scores (survives a page reload) */
+function loadPendingScores() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 持久化暫存的成績 / Persist queued scores */
+function savePendingScores(list) {
+  try {
+    sessionStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    /* sessionStorage 不可用（例如隱私模式）時忽略即可 */
+  }
+}
+
+export const pendingScores = loadPendingScores();
+
+/** 把一筆成績加入待存佇列 / Queue a score for later saving */
+export function queuePendingScore(item) {
+  pendingScores.push(item);
+  savePendingScores(pendingScores);
+}
+
+/**
+ * 補存暫存的成績 / Flush pending scores now that the identity is known.
+ * 呼叫時機：學生輸入姓名成功、或老師登入成功之後。
+ *
+ * @param {{id: string}} user 已登入的使用者
+ * @returns {Promise<number>} 成功補存的筆數
+ */
+export async function flushPendingScores(user) {
+  if (!user || pendingScores.length === 0) return 0;
+
+  const sb = await getSupabase();
+  if (!sb) return 0;
+
+  const queued = pendingScores.splice(0, pendingScores.length);
+  savePendingScores(pendingScores);
+  let saved = 0;
+
+  for (const item of queued) {
+    try {
+      if (item.kind === 'quiz') {
+        const { error } = await sb.from('quiz_attempts').insert({
+          user_id: user.id,
+          score: item.score,
+          total: item.total,
+          answers: item.answers || [],
+        });
+        if (error) throw error;
+      } else if (item.kind === 'matching') {
+        const { error } = await sb.from('matching_scores').insert({
+          user_id: user.id,
+          score: item.score,
+          total: item.total,
+          seconds: item.seconds,
+        });
+        if (error) throw error;
+      }
+      saved += 1;
+    } catch (err) {
+      console.error('無法補存成績 / Could not save pending score:', err);
+    }
+  }
+
+  return saved;
+}
+
 /** 等待 Supabase UMD 全域載入完成 / Wait for the Supabase UMD global */
 function waitForSupabaseGlobal(timeoutMs = 8000) {
   return new Promise((resolve, reject) => {

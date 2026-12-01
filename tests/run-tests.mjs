@@ -230,6 +230,44 @@ ok(schema.includes("role = 'student'") || schema.includes("'student'"), '自助�
 ok(schema.includes('profiles_select_own_or_teacher'), '有 profiles 的 RLS 政策');
 ok(schema.includes('quiz_select_own_or_teacher'), '有 quiz_attempts 的 RLS 政策');
 
+// ---------- 9b. 表權限授予（GRANT）----------
+section('9b. 表權限授予 (Table privileges)');
+{
+  // ⚠️ RLS 政策只在角色「已有基本存取權限」時才生效。
+  //    少了 GRANT，API 一律回 42501 permission denied，
+  //    學生成績完全寫不進去、老師讀不到任何資料。
+  ok(
+    /grant\s+select[^\n]*on\s+public\.profiles\s+to\s+authenticated/i.test(schema),
+    'schema.sql 有 profiles 的 GRANT（authenticated）'
+  );
+  ok(
+    /grant\s+select[^\n]*on\s+public\.quiz_attempts\s+to\s+authenticated/i.test(schema),
+    'schema.sql 有 quiz_attempts 的 GRANT'
+  );
+  ok(
+    /grant\s+select[^\n]*on\s+public\.matching_scores\s+to\s+authenticated/i.test(schema),
+    'schema.sql 有 matching_scores 的 GRANT'
+  );
+  ok(
+    /grant\s+select[^\n]*on\s+public\.chat_messages\s+to\s+authenticated/i.test(schema),
+    'schema.sql 有 chat_messages 的 GRANT'
+  );
+  ok(
+    /grant\s+usage\s+on\s+schema\s+public\s+to\s+anon,\s*authenticated/i.test(schema),
+    'schema.sql 有 schema public 的 USAGE 授權'
+  );
+  ok(
+    /grant\s+select,\s*insert\s+on\s+public\.quiz_attempts/i.test(schema),
+    'schema.sql 允許插入測驗記錄'
+  );
+
+  // 權限修補腳本應存在，方便老師自行修補
+  ok(
+    existsSync(root + 'supabase/fix-permissions.sql'),
+    '存在 supabase/fix-permissions.sql（權限修補腳本）'
+  );
+}
+
 // ---------- 10. 學生免註冊身份（英文姓名 → 內部帳號）----------
 section('10. 學生免註冊身份 (Passwordless student identity)');
 {
